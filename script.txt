@@ -113,6 +113,19 @@ Hub.Title = "Mako Hub" .. (getgenv().Premium and " [Premium]" or getgenv().Devel
 Hub.Game = "BloxFruits"
 
 -- ===== CARREGAMENTO DA INTERFACE FLUENT + TEMA VISUAL MAKO HUB =====
+-- Guarda as GUIs que já existiam (executor, jogo) para só mexer nas criadas pela biblioteca.
+local MakoPreGuis = {}
+pcall(function()
+    local roots = {game:GetService("CoreGui")}
+    if type(gethui) == "function" then
+        local ok, hui = pcall(gethui)
+        if ok and hui then roots[#roots + 1] = hui end
+    end
+    for _, root in ipairs(roots) do
+        for _, g in ipairs(root:GetChildren()) do MakoPreGuis[g] = true end
+    end
+end)
+
 local FluentSource = game:HttpGet("https://raw.githubusercontent.com/huyyeuemhihi/Fluent/refs/heads/main/Fluentvip.lua")
 local Fluent = loadstring(FluentSource)()
 
@@ -131,6 +144,10 @@ pcall(function()
     local CoreGui = game:GetService("CoreGui")
     local UserInputService = game:GetService("UserInputService")
     local TweenService = game:GetService("TweenService")
+
+    pcall(function()
+        if isfile and isfile("Mako Hub/MakoLogo_v1.jpg") and delfile then delfile("Mako Hub/MakoLogo_v1.jpg") end
+    end)
 
     local oldBtn = CoreGui:FindFirstChild("MakoHubFloatingToggle")
     if oldBtn then oldBtn:Destroy() end
@@ -231,6 +248,179 @@ pcall(function()
     end
 end)
 -- ===== FIM DO ESTILO VISUAL =====
+
+-- ===== Mantém só o botão flutuante do Mako Hub: oculta botões quadrados extras criados pela biblioteca =====
+task.spawn(function()
+    local hiddenCount, visited = 0, {}
+    local function getRoots()
+        local roots = {game:GetService("CoreGui")}
+        if type(gethui) == "function" then
+            local ok, hui = pcall(gethui)
+            if ok and hui then roots[#roots + 1] = hui end
+        end
+        return roots
+    end
+    local function isSmallSquareButton(obj)
+        if not obj:IsA("GuiObject") then return false end
+        local sx, sy = obj.AbsoluteSize.X, obj.AbsoluteSize.Y
+        return sx >= 36 and sx <= 66 and sy >= 36 and sy <= 66 and math.abs(sx - sy) <= 6
+            and (obj:IsA("GuiButton") or obj:FindFirstChildWhichIsA("GuiButton", true) ~= nil)
+    end
+    local function scan()
+        for _, root in ipairs(getRoots()) do
+            for _, gui in ipairs(root:GetChildren()) do
+                if gui:IsA("ScreenGui") and not MakoPreGuis[gui] and gui.Name ~= "MakoHubFloatingToggle" then
+                    for _, obj in ipairs(gui:GetDescendants()) do
+                        if not visited[obj] and isSmallSquareButton(obj) then
+                            -- ignora itens dentro da janela principal (ancestral grande)
+                            local insideBig, p = false, obj.Parent
+                            while p and p ~= gui do
+                                if p:IsA("GuiObject") and (p.AbsoluteSize.X > 140 or p.AbsoluteSize.Y > 140) then
+                                    insideBig = true
+                                    break
+                                end
+                                p = p.Parent
+                            end
+                            if not insideBig then
+                                visited[obj] = true
+                                local target = obj
+                                while target.Parent and target.Parent ~= gui and target.Parent:IsA("GuiObject") do
+                                    target = target.Parent
+                                end
+                                target.Visible = false
+                                target:GetPropertyChangedSignal("Visible"):Connect(function()
+                                    if target.Visible then target.Visible = false end
+                                end)
+                                hiddenCount = hiddenCount + 1
+                                print("[Mako Hub] botão extra ocultado: " .. target:GetFullName())
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    for _ = 1, 40 do
+        pcall(scan)
+        task.wait(0.5)
+    end
+
+end)
+
+-- ===== Troca o ícone "D" ao lado do título do painel por um "M" com fundo preto =====
+task.spawn(function()
+    local function getRoots()
+        local roots = {game:GetService("CoreGui")}
+        if type(gethui) == "function" then
+            local ok, hui = pcall(gethui)
+            if ok and hui then roots[#roots + 1] = hui end
+        end
+        return roots
+    end
+    local function isSmallImage(obj)
+        if not (obj:IsA("ImageLabel") or obj:IsA("ImageButton")) then return false end
+        local sx, sy = obj.AbsoluteSize.X, obj.AbsoluteSize.Y
+        return sx >= 12 and sx <= 60 and sy >= 12 and sy <= 60 and math.abs(sx - sy) <= 8
+    end
+
+    local function replaceWithM(img)
+        img.ImageTransparency = 1
+        for _, d in ipairs(img:GetDescendants()) do
+            if d:IsA("ImageLabel") or d:IsA("ImageButton") then d.ImageTransparency = 1 end
+        end
+        img:GetPropertyChangedSignal("ImageTransparency"):Connect(function()
+            if img.ImageTransparency ~= 1 then img.ImageTransparency = 1 end
+        end)
+
+        local badge = Instance.new("Frame")
+        badge.Name = "MakoBadge"
+        badge.Size = UDim2.fromScale(1, 1)
+        badge.BackgroundColor3 = Color3.fromRGB(16, 16, 18)
+        badge.BorderSizePixel = 0
+        badge.ZIndex = img.ZIndex + 1
+        badge.Parent = img
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(0.25, 0)
+        c.Parent = badge
+        local st = Instance.new("UIStroke")
+        st.Color = Color3.fromRGB(48, 48, 54)
+        st.Thickness = 1
+        st.Parent = badge
+        local letter = Instance.new("TextLabel")
+        letter.Size = UDim2.fromScale(1, 1)
+        letter.BackgroundTransparency = 1
+        letter.Text = "M"
+        letter.Font = Enum.Font.GothamBlack
+        letter.TextScaled = true
+        letter.TextColor3 = Color3.fromRGB(245, 245, 247)
+        letter.ZIndex = badge.ZIndex + 1
+        local pad = Instance.new("UIPadding")
+        pad.PaddingTop, pad.PaddingBottom = UDim.new(0.15, 0), UDim.new(0.15, 0)
+        pad.PaddingLeft, pad.PaddingRight = UDim.new(0.1, 0), UDim.new(0.1, 0)
+        pad.Parent = letter
+        letter.Parent = badge
+    end
+
+    local done, titleSeen = false, false
+    for _ = 1, 40 do
+        pcall(function()
+            for _, root in ipairs(getRoots()) do
+                for _, gui in ipairs(root:GetChildren()) do
+                    if not done and gui:IsA("ScreenGui") and not MakoPreGuis[gui] and gui.Name ~= "MakoHubFloatingToggle" then
+                        local label
+                        for _, obj in ipairs(gui:GetDescendants()) do
+                            if obj:IsA("TextLabel") and obj.Text == Hub.Title then label = obj break end
+                        end
+                        if label then
+                            titleSeen = true
+                            local lx, ly = label.AbsolutePosition.X, label.AbsolutePosition.Y + label.AbsoluteSize.Y / 2
+                            local best, bestDist
+                            for _, obj in ipairs(gui:GetDescendants()) do
+                                if obj ~= label and isSmallImage(obj) then
+                                    local cx = obj.AbsolutePosition.X + obj.AbsoluteSize.X / 2
+                                    local cy = obj.AbsolutePosition.Y + obj.AbsoluteSize.Y / 2
+                                    if math.abs(cy - ly) <= label.AbsoluteSize.Y / 2 + 14 and cx >= lx - 90 and cx <= lx + 48 then
+                                        local dist = math.abs(cx - lx)
+                                        if not bestDist or dist < bestDist then best, bestDist = obj, dist end
+                                    end
+                                end
+                            end
+                            if best then
+                                replaceWithM(best)
+                                done = true
+                                print("[Mako Hub] ícone do título substituído: " .. best:GetFullName())
+                            end
+                        end
+                    end
+                end
+            end
+        end)
+        if done then break end
+        task.wait(0.5)
+    end
+
+    -- Não achou: copia um relatório das imagens pequenas da janela para eu ajustar.
+    if not done and not getgenv().MakoNoLogoDiag then
+        local lines = {titleSeen and "titulo encontrado" or "titulo NAO encontrado (Hub.Title = " .. tostring(Hub.Title) .. ")"}
+        pcall(function()
+            for _, root in ipairs(getRoots()) do
+                for _, gui in ipairs(root:GetChildren()) do
+                    if gui:IsA("ScreenGui") and not MakoPreGuis[gui] and gui.Name ~= "MakoHubFloatingToggle" then
+                        for _, obj in ipairs(gui:GetDescendants()) do
+                            if #lines < 30 and isSmallImage(obj) then
+                                lines[#lines + 1] = obj:GetFullName() .. " | " .. obj.ClassName
+                                    .. " | tam " .. tostring(obj.AbsoluteSize)
+                                    .. " | pos " .. tostring(obj.AbsolutePosition)
+                                    .. " | img " .. tostring(obj.Image)
+                            end
+                        end
+                    end
+                end
+            end
+        end)
+        print("[Mako Hub] Diagnóstico do ícone não copiado automaticamente: " .. table.concat(lines, " | "))
+    end
+end)
 
 local Options = Fluent.Options
 
@@ -1560,6 +1750,53 @@ local AimbotSkills = PVPTab:AddToggle("Aimbot Skills", {
     end
 })
 
+local BountyMode = PVPTab:AddDropdown("Bounty Mode", {
+    Title = "Modo de Ataque (Caçar Bounty)",
+    Description = "Todos os Ataques usa golpes e skills. Clique da Fruta usa o clique da fruta (sem morte suspeita).",
+    Values = {"Todos os Ataques", "Clique da Fruta"},
+    Default = Settings["Bounty Mode"] or "Todos os Ataques",
+    Callback = function(v)
+        Settings["Bounty Mode"] = v
+        module.Save()
+        if v == "Clique da Fruta" and Settings["Bounty Hunt"] and module.BountyFruitCheck then
+            module.BountyFruitCheck()
+        end
+    end
+})
+local BountyFruitSkills = PVPTab:AddToggle("Bounty Fruit Skills", {
+    Title = "Skills da Fruta junto com o Clique",
+    Description = "No modo Clique da Fruta, solta também as skills da fruta para matar mais rápido (precisa de 'Usar Skills de Fruta' ligado na aba Configurar Farm).",
+    Default = Settings["Bounty Fruit Skills"] ~= false,
+    Callback = function(v)
+        Settings["Bounty Fruit Skills"] = v
+        module.Save()
+    end
+})
+local BountyMin = PVPTab:AddSlider("Bounty Min M", {
+    Title = "Bounty Mínimo do Alvo (em milhões)",
+    Description = "Ex.: 2.5 = 2,5M. Ignora jogadores com bounty menor que isso.",
+    Min = 0,
+    Max = 30,
+    Rounding = 1,
+    Default = Settings["Bounty Min M"] or 1,
+    Callback = function(v)
+        Settings["Bounty Min M"] = tonumber(v) or 0
+        module.Save()
+    end
+})
+local BountyHunt = PVPTab:AddToggle("Bounty Hunt", {
+    Title = "Caçar Bounty (PvP Ativo)",
+    Description = "Voa até jogadores com PvP ligado, fora da zona segura e com bounty, e os elimina automaticamente.",
+    Default = Settings["Bounty Hunt"] or false,
+    Callback = function(v)
+        Settings["Bounty Hunt"] = v
+        module.Save()
+        if v and Settings["Bounty Mode"] == "Clique da Fruta" and module.BountyFruitCheck then
+            module.BountyFruitCheck()
+        end
+    end
+})
+
 -- ==================== ABA: ILHA PRÉ-HISTÓRICA / VULCÃO ====================
 local VolcanoTab = Window:AddTab({ Title = "Ilha Vulcão", Icon = "rbxassetid://71385541823712" })
 local PrehistoricStatus = VolcanoTab:AddParagraph({ Title = "Status: Ilha Pré-Histórica", Content = "Não Spawnada" })
@@ -1808,15 +2045,114 @@ local AutoTradeAzure = SeaTab:AddToggle("Auto Trade Azure Member", {
 
 -- ==================== ABA: DOJO DO DRAGÃO ====================
 local DojoTab = Window:AddTab({ Title = "Dojo do Dragão", Icon = "rbxassetid://91920478152016" })
-local AutoDojoTrainer = DojoTab:AddToggle("Auto Dojo Trainer", {
-    Title = "Auto Missões do Treinador do Dojo (Faixas)",
-    Description = "Realiza automaticamente as tarefas do Dojo na ilha Hydra",
+
+-- Uma única opção controla todas as faixas em sequência.
+-- As rotinas individuais de cada missão continuam separadas no controlador.
+module.Dojo = {}
+module.Dojo.State = {
+    requestedIndex = nil,
+    activeIndex = nil,
+    setting = nil,
+    questName = nil,
+    lastRequestAt = 0,
+    lastClaimAt = 0,
+    lastNotify = {},
+    cooldown = false,
+    cooldownText = "Ainda não verificado",
+    manualNotice = nil,
+    activity = nil,
+    managedSettings = {},
+    greenLevel = nil,
+    greenUnknownNoticeAt = 0,
+    dinoBoneBaseline = nil,
+    lastBeltCount = 0,
+    blueMissionStarted = Settings["Dojo Blue Mission Started"] == true
+        or Settings["Dojo Active Quest"] == "Saikeirei",
+    blueMissionCompleted = Settings["Dojo Blue Mission Completed"] == true,
+    blueToggleGuard = false,
+    blueMissionCompletionNotified = false,
+}
+
+-- Se Saikeirei já estiver ativa e incompleta, o único Switch começa desligado.
+local blueDojoPauseRequired = module.Dojo.State.blueMissionStarted
+    and not module.Dojo.State.blueMissionCompleted
+if blueDojoPauseRequired then
+    Settings["Auto Dojo Trainer"] = false
+end
+
+module.Dojo.BeltStatusParagraph = DojoTab:AddParagraph({
+    Title = "Status das Faixas Draco",
+    Content = "Verificando progresso..."
+})
+module.Dojo.CooldownStatusParagraph = DojoTab:AddParagraph({
+    Title = "Cooldown do Treinador",
+    Content = "O servidor será consultado quando a automação for ativada."
+})
+
+DojoTab:AddSection("Faixas da Raça Draco")
+-- Declarada antes do callback; a implementação usa a leitura real do inventário,
+-- definida mais abaixo no controlador do Dojo.
+local DojoReconcileBlueMissionWithInventory
+local AutoDojoTrainer
+AutoDojoTrainer = DojoTab:AddToggle("Auto Dojo Trainer", {
+    Title = "Auto Pegar Faixas Contínuas",
+    Description = "Conquista as oito faixas em ordem, executando o método próprio de cada missão e respeitando o cooldown.",
     Default = Settings["Auto Dojo Trainer"] or false,
     Callback = function(v)
+        local dojoState = module.Dojo.State
+
+        -- Se a Faixa Azul já foi conquistada manualmente, remove o bloqueio antigo
+        -- antes de decidir se o Switch deve continuar travado.
+        if v and type(DojoReconcileBlueMissionWithInventory) == "function" then
+            pcall(DojoReconcileBlueMissionWithInventory)
+        end
+
+        if dojoState.blueToggleGuard then
+            Settings["Auto Dojo Trainer"] = false
+            return
+        end
+
+        -- Saikeirei exige uma etapa manual. O Switch fica bloqueado até a detecção da conclusão.
+        if v and dojoState.blueMissionStarted and not dojoState.blueMissionCompleted then
+            Settings["Auto Dojo Trainer"] = false
+            dojoState.blueToggleGuard = true
+            pcall(function() AutoDojoTrainer:SetValue(false) end)
+            dojoState.blueToggleGuard = false
+            Notify("Faixa Azul", "Missão em andamento. Conclua a etapa das frutas para liberar o Switch.", 5)
+            module.Save()
+            return
+        end
+
         Settings["Auto Dojo Trainer"] = v
+        if v then
+            dojoState.requestedIndex = nil
+        elseif dojoState.blueMissionStarted then
+            -- Durante Saikeirei, desligar o Switch pausa a automação sem apagar o monitoramento.
+            module.Save()
+            return
+        elseif dojoState.setting == "Auto Dojo Trainer" and module.Dojo.Stop then
+            module.Dojo.Stop()
+        end
         module.Save()
     end
 })
+
+-- Remove configurações antigas das opções individuais, que não existem mais na interface.
+local legacyDojoBeltKeys = {
+    "Auto Pegar Faixa Branca", "Auto Pegar Faixa Amarela",
+    "Auto Pegar Faixa Laranja", "Auto Pegar Faixa Verde",
+    "Auto Pegar Faixa Azul", "Auto Pegar Faixa Roxa",
+    "Auto Pegar Faixa Vermelha", "Auto Pegar Faixa Preta",
+}
+local legacyDojoSettingsChanged = blueDojoPauseRequired
+for _, key in ipairs(legacyDojoBeltKeys) do
+    if Settings[key] ~= nil and Settings[key] ~= false then
+        Settings[key] = false
+        legacyDojoSettingsChanged = true
+    end
+end
+if legacyDojoSettingsChanged then pcall(module.Save) end
+
 local AutoBlazeEmbers = DojoTab:AddToggle("Auto Blaze Embers", {
     Title = "Auto Coletar Brasas de Fogo (Blaze Embers)",
     Description = "Coleta as brasas dropadas nas missões de caça do Dojo",
@@ -1989,6 +2325,7 @@ end
 local MakoFly = { Conn = nil, Goal = nil, Last = 0, Speed = 325, Parts = {}, PartsAt = 0 }
 
 module.FlyNoclip = function(char)
+    module.LastMoveAt = os.clock()
     local now = os.clock()
     if now - MakoFly.PartsAt > 0.5 then
         MakoFly.PartsAt = now
@@ -2010,7 +2347,8 @@ local function cancelMakoTween()
     MakoFly.Goal = nil
 end
 
-module.Tweento = function(target)
+module.Tweento = function(target, skipPortal)
+    module.LastMoveAt = os.clock()
     pcall(function()
         local char = plr.Character
         local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -2035,12 +2373,16 @@ module.Tweento = function(target)
         end
 
         -- Portais (igual ao original)
-        local portal = module.GetNearEntrance(target)
-        if portal ~= Vector3.new(0, 0, 0)
-            and (Sea3 and PortalUnlocked or Sea2 or Sea1)
-            and (portal - target.Position).Magnitude + 150 < distance then
-            if module.Entranceto(portal) then
-                return
+        -- O controlador do Dojo pode desativar portais ao atravessar a Submerged Island.
+        -- Os portais levam à superfície e quebram o deslocamento submerso.
+        if not skipPortal then
+            local portal = module.GetNearEntrance(target)
+            if portal ~= Vector3.new(0, 0, 0)
+                and (Sea3 and PortalUnlocked or Sea2 or Sea1)
+                and (portal - target.Position).Magnitude + 150 < distance then
+                if module.Entranceto(portal) then
+                    return
+                end
             end
         end
 
@@ -2086,7 +2428,11 @@ task.spawn(function()
             local humanoid = character and character:FindFirstChildOfClass("Humanoid")
             if not character then return end
 
-            if NoClip then
+            -- O Lock (BodyVelocity parado) existia sempre que QUALQUER toggle estivesse ligado,
+            -- o que prendia o personagem mesmo em opções passivas (guardar fruta, etc.).
+            -- Agora só vale quando o próprio script moveu o personagem há pouco (Tweento/voo).
+            local scriptMoving = NoClip and (os.clock() - (module.LastMoveAt or 0)) < 1.5
+            if scriptMoving then
                 local lock = head and head:FindFirstChild("Lock")
                 if head and not lock and not (humanoid and humanoid.Sit) then
                     local Lock = Instance.new("BodyVelocity")
@@ -2243,13 +2589,16 @@ local blacklistquest = {
     "Trainees"
 }
 
+-- Reconhece os PlaceIds principais e alternativos usados pelos três mares.
+-- Mantém a mesma lista de IDs utilizada na identificação de World mais abaixo.
 module.CheckSea = function(b)
-    if game.PlaceId == 2753915549 and b == 1 then
-        return true
-    elseif game.PlaceId == 4442272183 and b == 2 then
-        return true
-    elseif game.PlaceId == 7449423635 and b == 3 then
-        return true
+    local placeId = game.PlaceId
+    if b == 1 then
+        return placeId == 2753915549 or placeId == 85211729168715
+    elseif b == 2 then
+        return placeId == 4442272183 or placeId == 79091703265657
+    elseif b == 3 then
+        return placeId == 7449423635 or placeId == 100117331123089
     end
     return false
 end
@@ -2466,6 +2815,7 @@ module.InsertMobSpawnPart = function()
 end
 
 module.TweenSeaBoss = function(v)
+    module.LastMoveAt = os.clock()
     -- Sea Beast: manter distancia curta para reduzir o uso do Water Beam,
     -- mas sempre acima do topo do WaterBase-Plane.
     local character = plr.Character
@@ -2532,8 +2882,13 @@ end
 
 module.CheckSeaBeast = function()
     for _,v in next, workspace.SeaBeasts:GetChildren() do
-        if string.find(v.Name,"SeaBeast") and module.GetDistance(v.HumanoidRootPart.Position) <= 2500 then
-            if v.Health.Value > 0 then
+        -- Sea Beast recém-spawnado pode ainda não ter HumanoidRootPart/Health carregados;
+        -- indexar direto gerava erro e derrubava o loop central naquele ciclo.
+        local beastRoot = v:FindFirstChild("HumanoidRootPart")
+        local beastHealth = v:FindFirstChild("Health")
+        if string.find(v.Name,"SeaBeast") and beastRoot and beastHealth
+            and module.GetDistance(beastRoot.Position) <= 2500 then
+            if beastHealth.Value > 0 then
                 return v
             end
         end
@@ -2709,36 +3064,64 @@ module.HopServers = function(counts)
     task.spawn(function()
         Notify("Server Hop", "Procurando servidor...", 4)
         local startedAt = tick()
+        local reported = false
         while tick() - startedAt < 120 do
-            pcall(function()
-                local browser = ReplicatedStorage:FindFirstChild("__ServerBrowser")
-                if not browser then return end
-                for page = 1, 3 do
-                    local list = browser:InvokeServer(page)
-                    if type(list) == "table" then
-                        for jobId, info in pairs(list) do
-                            if jobId ~= game.JobId and type(info) == "table"
-                                and (info.Count or 99) <= counts then
-                                Notify("Server Hop", "Entrando em outro servidor...", 3)
-                                browser:InvokeServer("teleport", jobId)
-                                task.wait(8)
-                            end
+            local browser = ReplicatedStorage:FindFirstChild("__ServerBrowser")
+            if not browser then
+                Notify("Server Hop", "Navegador de servidores do jogo não encontrado.", 6)
+                break
+            end
+
+            local seen, tried, lastResult, sample = 0, false, nil, nil
+            for page = 1, 3 do
+                local ok, list = pcall(function() return browser:InvokeServer(page) end)
+                if ok and type(list) == "table" then
+                    for key, info in pairs(list) do
+                        seen = seen + 1
+                        -- a lista pode vir como {jobId = info} ou como array de tabelas com JobId
+                        local jobId = key
+                        if type(info) == "table" then
+                            sample = sample or info
+                            if type(key) == "number" then jobId = info.JobId or info.jobId or info.Id or info.id or key end
+                        end
+                        local count = 0
+                        if type(info) == "table" then
+                            local c = info.Count or info.count or info.Players or info.PlayerCount or info.Playing
+                            if type(c) == "number" then count = c end
+                        end
+                        if type(jobId) == "string" and jobId ~= game.JobId and count <= counts then
+                            tried = true
+                            Notify("Server Hop", "Entrando em outro servidor...", 3)
+                            local okT, res = pcall(function() return browser:InvokeServer("teleport", jobId) end)
+                            lastResult = okT and res or ("erro: " .. tostring(res))
+                            task.wait(8) -- se o teleporte funcionou, o jogo troca de servidor aqui
                         end
                     end
                 end
-            end)
-            pcall(function()
-                local url = "https://games.roblox.com/v1/games/" .. game.PlaceId
-                    .. "/servers/Public?sortOrder=Asc&limit=100"
-                local data = HttpService:JSONDecode(game:HttpGet(url))
-                for _, s in ipairs(data.data or {}) do
-                    if s.id ~= game.JobId and s.playing and s.maxPlayers
-                        and s.playing < s.maxPlayers - 1 then
-                        game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, s.id, plr)
-                        task.wait(8)
+            end
+
+            -- Se chegou aqui ainda no mesmo servidor, mostra por que não trocou (uma vez).
+            if not reported then
+                reported = true
+                local detail
+                if seen == 0 then
+                    detail = "o navegador de servidores não devolveu nenhum servidor."
+                elseif not tried then
+                    local parts = {}
+                    if type(sample) == "table" then
+                        for k, v in pairs(sample) do
+                            parts[#parts + 1] = tostring(k) .. "=" .. tostring(v)
+                            if #parts >= 6 then break end
+                        end
                     end
+                    detail = "vi " .. tostring(seen) .. " servidores, nenhum com até " .. tostring(counts)
+                        .. " jogadores. Exemplo: {" .. table.concat(parts, ", ") .. "}"
+                else
+                    detail = "o jogo recusou o teleporte" .. (lastResult ~= nil and (" (resposta: " .. tostring(lastResult) .. ")") or "")
+                        .. ". Se estiver em combate, o jogo bloqueia a troca por alguns segundos."
                 end
-            end)
+                Notify("Server Hop", "Ainda não troquei: " .. detail, 10)
+            end
             task.wait(3)
         end
         module.HopBusy = false
@@ -3343,29 +3726,71 @@ module.ScriptClick = function()
     VirtualInputManager:SendMouseButtonEvent(ViewportSize.X/2, ViewportSize.Y/2, 0, false, game, 0)
 end
 
+-- Estado do "Guardar Frutas": frutas que já bateram no limite (3 de cada) ficam em pausa.
+local StoreState = {blocked = {}, fails = {}, lastRun = 0}
+
+-- Conta os avisos vermelhos "Você só pode armazenar 3 de cada fruta." visíveis agora.
+local function storeLimitMessageCount()
+    local n = 0
+    pcall(function()
+        local holder = plr.PlayerGui:FindFirstChild("Notifications") or plr.PlayerGui
+        for _, o in ipairs(holder:GetDescendants()) do
+            if o:IsA("TextLabel") and o.Text ~= "" then
+                local t = o.Text:lower()
+                if (t:find("armazenar", 1, true) and t:find("cada fruta", 1, true))
+                    or (t:find("only store", 1, true) and t:find("each fruit", 1, true))
+                    or (t:find("can only", 1, true) and t:find("store", 1, true) and t:find("fruit", 1, true)) then
+                    n = n + 1
+                end
+            end
+        end
+    end)
+    return n
+end
+
 module.StoreFruits = function()
-    for i, v in pairs(plr.Backpack:GetChildren()) do
-        if string.find(v.Name, "Fruit") then
-            local args = {
-                [1] = "StoreFruit",
-                [2] = v:GetAttribute("OriginalName"),
-                [3] = v
-            }
-            game.ReplicatedStorage:FindFirstChild("Remotes"):FindFirstChild("CommF_"):InvokeServer(
-                unpack(args)
-            )
+    local now = os.clock()
+    -- Antes rodava a cada frame; agora tenta no máximo a cada 2s.
+    if now - StoreState.lastRun < 2 then return end
+    StoreState.lastRun = now
+
+    local tools = {}
+    for _, container in ipairs({plr:FindFirstChild("Backpack"), plr.Character}) do
+        if container then
+            for _, v in ipairs(container:GetChildren()) do
+                if v:IsA("Tool") and string.find(v.Name, "Fruit") then
+                    tools[#tools + 1] = v
+                end
+            end
         end
     end
-    for i, v in pairs(plr.Character:GetChildren()) do
-        if string.find(v.Name, "Fruit") then
-            local args = {
-                [1] = "StoreFruit",
-                [2] = v:GetAttribute("OriginalName"),
-                [3] = v
-            }
-            game.ReplicatedStorage:FindFirstChild("Remotes"):FindFirstChild("CommF_"):InvokeServer(
-                unpack(args)
-            )
+
+    for _, v in ipairs(tools) do
+        local key = tostring(v:GetAttribute("OriginalName") or v.Name)
+        local blockedUntil = StoreState.blocked[key]
+        if not (blockedUntil and now < blockedUntil) then
+            local before = storeLimitMessageCount()
+            local ok, response = pcall(function()
+                return CommF_:InvokeServer("StoreFruit", v:GetAttribute("OriginalName"), v)
+            end)
+            task.wait(0.3)
+
+            local stillHere = v.Parent and (v:IsDescendantOf(plr:FindFirstChild("Backpack") or v) or v:IsDescendantOf(plr.Character or v))
+            if stillHere and v.Parent ~= nil then
+                local respText = ok and type(response) == "string" and response:lower() or ""
+                local hitLimit = storeLimitMessageCount() > before
+                    or (respText:find("armazenar", 1, true) ~= nil)
+                    or (respText:find("only store", 1, true) ~= nil)
+                StoreState.fails[key] = (StoreState.fails[key] or 0) + 1
+                -- Aviso vermelho de limite = para na hora; sem aviso, para após 3 falhas seguidas.
+                if hitLimit or StoreState.fails[key] >= 3 then
+                    StoreState.blocked[key] = now + 900
+                    StoreState.fails[key] = 0
+                    Notify("Guardar Frutas", key .. ": limite de 3 no inventário. Parei de tentar guardar essa fruta por 15 min.", 6)
+                end
+            else
+                StoreState.fails[key] = 0
+            end
         end
     end
 end
@@ -3494,37 +3919,24 @@ end
 
 idk = ""
 module.HopLow = function()
-    if idk == "" then
-        decodeurl =
-            game.HttpService:JSONDecode(
-            game:HttpGet(
-                "https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"
-            )
-        )
-    else
-        decodeurl =
-            game.HttpService:JSONDecode(
-            game:HttpGet(
-                "https://games.roblox.com/v1/games/" ..
-                    game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100&cursor=" .. idk
-            )
-        )
+    -- Usa o navegador de servidores do próprio jogo (TeleportToPlaceInstance gera o erro 773).
+    local browser = ReplicatedStorage:FindFirstChild("__ServerBrowser")
+    if not browser then
+        Notify("Server Hop", "Navegador de servidores do jogo não encontrado.", 5)
+        return
     end
-    if
-        decodeurl.nextPageCursor and decodeurl.nextPageCursor ~= "null" and
-            decodeurl.nextPageCursor ~= nil
-     then
-        idk = decodeurl.nextPageCursor
-    end
-    for i, v in pairs(decodeurl.data) do
-        if v.playing and tonumber(v.playing) <= 4 and v.id ~= game.JobId then
-            game:GetService("TeleportService"):TeleportToPlaceInstance(
-                game.PlaceId,
-                tostring(v.id),
-                plr
-            )
+    for page = 1, 3 do
+        local ok, list = pcall(function() return browser:InvokeServer(page) end)
+        if ok and type(list) == "table" then
+            for jobId, info in pairs(list) do
+                if jobId ~= game.JobId and type(info) == "table" and (info.Count or 99) <= 4 then
+                    pcall(function() browser:InvokeServer("teleport", jobId) end)
+                    return
+                end
+            end
         end
     end
+    Notify("Server Hop", "Nenhum servidor vazio encontrado agora.", 4)
 end
 
 function module.CheckCakePrinceSkill()
@@ -4328,6 +4740,2508 @@ local function getLiveEliteHunterPosition()
     return bestPosition
 end
 
+-- ==================== CONTROLADOR DAS FAIXAS DO DRAGON DOJO ====================
+do
+local DojoState = module.Dojo.State
+local DojoBeltStatusParagraph = module.Dojo.BeltStatusParagraph
+local DojoCooldownStatusParagraph = module.Dojo.CooldownStatusParagraph
+local DojoRemote = Net:WaitForChild("RF/InteractDragonQuest")
+local DojoBeltColors = {"Branca", "Amarela", "Laranja", "Verde", "Azul", "Roxa", "Vermelha", "Preta"}
+local DojoQuestNames = {
+    ["Admittance"] = 1,
+    ["Water Warrior"] = 2,
+    ["Diplomacy"] = 3,
+    ["Beyond the Horizon"] = 4,
+    ["Saikeirei"] = 5,
+    ["Hanto"] = 6,
+    ["Teitoku"] = 7,
+    ["Ryu to Ittai"] = 8,
+}
+local DojoDockPosition = CFrame.new(-16214.6767578125, 9.09604263305664, 406.43853759765625)
+local DojoGreenSeaTarget = Vector3.new(-32046.49609375, 37.18704697489738464, 656.7513427734375)
+
+local function DojoNotifyOnce(key, title, content, interval)
+    local now = tick()
+    interval = interval or 12
+    if not DojoState.lastNotify[key] or now - DojoState.lastNotify[key] >= interval then
+        DojoState.lastNotify[key] = now
+        Notify(title or "Dojo do Dragão", content or "", 7)
+    end
+end
+
+local function DojoCollectText(value, result, depth)
+    result = result or {}
+    depth = depth or 0
+    if depth > 5 then return result end
+    if type(value) == "string" then
+        result[#result + 1] = value
+    elseif type(value) == "table" then
+        for key, child in pairs(value) do
+            if type(child) == "string" then
+                result[#result + 1] = child
+            elseif type(child) == "table" then
+                DojoCollectText(child, result, depth + 1)
+            end
+            if type(key) == "string" and (key == "Text" or key == "Message" or key == "Error" or key == "Reason") and type(child) == "number" then
+                result[#result + 1] = tostring(child)
+            end
+        end
+    end
+    return result
+end
+
+local function DojoReadVisibleText()
+    local texts = {}
+    local function isActuallyVisible(object)
+        local current = object
+        while current and current ~= plr.PlayerGui do
+            if current:IsA("GuiObject") and not current.Visible then
+                return false
+            end
+            current = current.Parent
+        end
+        return current == plr.PlayerGui
+    end
+    pcall(function()
+        for _, object in ipairs(plr.PlayerGui:GetDescendants()) do
+            if (object:IsA("TextLabel") or object:IsA("TextButton")) and isActuallyVisible(object) then
+                local text = tostring(object.Text or "")
+                if text ~= "" then texts[#texts + 1] = text end
+            end
+        end
+    end)
+    return table.concat(texts, " | ")
+end
+
+local function DojoIsCooldown(response)
+    local responseText = string.lower(table.concat(DojoCollectText(response), " | "))
+    local uiText = string.lower(DojoReadVisibleText())
+
+    -- A resposta do RemoteFunction pode trazer um campo genérico de cooldown.
+    -- Na interface, só aceitamos a frase específica do Dojo Trainer para não
+    -- confundir o bloqueio com cooldowns de outras funções do jogo.
+    local responseBlocked = string.find(responseText, "enough training", 1, true) ~= nil
+        or string.find(responseText, "come back tomorrow", 1, true) ~= nil
+        or string.find(responseText, "cooldown", 1, true) ~= nil
+        or string.find(responseText, "12 hours", 1, true) ~= nil
+        or string.find(responseText, "12 hour", 1, true) ~= nil
+    local dialogueBlocked = string.find(uiText, "enough training", 1, true) ~= nil
+        or string.find(uiText, "come back tomorrow", 1, true) ~= nil
+    return responseBlocked or dialogueBlocked
+end
+
+local function DojoCooldownSeconds(response)
+    if type(response) ~= "table" then return nil end
+    for _, key in ipairs({"Cooldown", "cooldown", "TimeLeft", "timeLeft", "Remaining", "remaining", "SecondsRemaining"}) do
+        local value = tonumber(response[key])
+        if value and value > 0 then return value end
+    end
+    return nil
+end
+
+local function DojoFormatTime(seconds)
+    seconds = math.max(0, math.floor(seconds))
+    local hours = math.floor(seconds / 3600)
+    local minutes = math.floor((seconds % 3600) / 60)
+    local secs = seconds % 60
+    return string.format("%02dh %02dm %02ds", hours, minutes, secs)
+end
+
+local function DojoMatchQuestName(value)
+    if type(value) ~= "string" then return nil end
+    local l = string.lower(value)
+    for name in pairs(DojoQuestNames) do
+        if string.lower(name) == l then return name end
+    end
+    for name in pairs(DojoQuestNames) do
+        if string.find(l, string.lower(name), 1, true) then return name end
+    end
+    return nil
+end
+
+local function DojoFindQuestName(response)
+    if type(response) == "string" then return DojoMatchQuestName(response) end
+    if type(response) ~= "table" then return nil end
+    local function walk(v, depth)
+        if depth > 4 then return nil end
+        if type(v) == "string" then return DojoMatchQuestName(v) end
+        if type(v) == "table" then
+            for _, child in pairs(v) do
+                local r = walk(child, depth + 1)
+                if r then return r end
+            end
+        end
+        return nil
+    end
+    return walk(response, 0)
+end
+
+local function DojoCall(command)
+    local ok, response = pcall(function()
+        return DojoRemote:InvokeServer({NPC = "Dojo Trainer", Command = command})
+    end)
+    if not ok then
+        warn("[Mako Hub][Dojo] Falha em " .. tostring(command) .. ": " .. tostring(response))
+        return nil, false
+    end
+    return response, true
+end
+
+local function DojoGetOwnedBelts()
+    local owned = {}
+    local beltColors = {
+        {"white", "branca"}, {"yellow", "amarela"},
+        {"orange", "laranja"}, {"green", "verde"},
+        {"blue", "azul"}, {"purple", "roxa"},
+        {"red", "vermelha"}, {"black", "preta"},
+    }
+    local function markBelt(rawName)
+        local name = string.lower(tostring(rawName or ""))
+        if not string.find(name, "belt", 1, true)
+            and not string.find(name, "faixa", 1, true) then
+            return
+        end
+        for index, aliases in ipairs(beltColors) do
+            for _, color in ipairs(aliases) do
+                if string.find(name, color, 1, true) then
+                    owned[index] = true
+                    break
+                end
+            end
+        end
+    end
+
+    local ok, items = pcall(function() return module.GetItemInventory() end)
+    if ok and type(items) == "table" then
+        for _, item in ipairs(items) do
+            markBelt(tostring(item.Name or "") .. " " .. tostring(item.RawName or ""))
+        end
+    end
+    -- Algumas versões do inventário exibem o cinto como acessório equipado.
+    pcall(function()
+        local containers = {}
+        if plr.Character then containers[#containers + 1] = plr.Character end
+        local backpack = plr:FindFirstChild("Backpack")
+        if backpack then containers[#containers + 1] = backpack end
+        for _, container in ipairs(containers) do
+            if container then
+                for _, item in ipairs(container:GetChildren()) do
+                    markBelt(item.Name)
+                end
+            end
+        end
+    end)
+    return owned
+end
+
+local function DojoGetNextBeltIndex()
+    local owned = DojoGetOwnedBelts()
+    local count = 0
+    for index = 1, 8 do
+        if owned[index] then
+            count = count + 1
+        else
+            return index, count
+        end
+    end
+    return 9, 8
+end
+
+-- Corrige estado persistido quando o jogador já resgatou a Faixa Azul manualmente.
+-- O inventário é a fonte de verdade para decidir se Saikeirei ainda pode bloquear o Switch.
+DojoReconcileBlueMissionWithInventory = function()
+    -- Invalida o cache curto para conferir a versão mais recente do inventário.
+    module._ItemCache = nil
+    module._ItemCacheTime = 0
+    local owned = DojoGetOwnedBelts()
+    if not owned[5] then return false end
+
+    local hadStaleBlueState = DojoState.blueMissionStarted == true
+        or DojoState.blueMissionCompleted == true
+        or Settings["Dojo Blue Mission Started"] == true
+        or Settings["Dojo Blue Mission Completed"] == true
+        or Settings["Dojo Active Quest"] == "Saikeirei"
+
+    DojoState.blueMissionStarted = false
+    DojoState.blueMissionCompleted = false
+    DojoState.blueMissionCompletionNotified = false
+    DojoState.blueFruitReturnCandidate = false
+    DojoState.blueFruitPicked = false
+    DojoState.blueFruitWatcherInitialized = false
+    DojoState.blueFruitSeenTools = nil
+    DojoState.blueWorldFruitBaseline = nil
+    DojoState.blueFruitPickupPosition = nil
+    DojoState.blueFruitPickupPlayer = nil
+    DojoState.blueFruitReturnChecking = nil
+    DojoState.objectiveCompleted = false
+    DojoState.atTrainerSince = nil
+
+    if DojoState.questName == "Saikeirei" then
+        DojoState.questName = nil
+        DojoQuestClaimed = false
+        DojoQuestText = ""
+    end
+    if DojoState.activeIndex == 5 then DojoState.activeIndex = nil end
+    if Settings["Dojo Active Quest"] == "Saikeirei" then
+        Settings["Dojo Active Quest"] = nil
+    end
+    Settings["Dojo Blue Mission Started"] = nil
+    Settings["Dojo Blue Mission Completed"] = nil
+
+    if hadStaleBlueState then
+        local nextIndex = DojoGetNextBeltIndex()
+        local nextColor = DojoBeltColors[nextIndex]
+        DojoState.activity = "Faixa Azul encontrada no inventário; próxima etapa liberada."
+        DojoState.manualNotice = nil
+        pcall(module.Save)
+        DojoNotifyOnce(
+            "blue-manual-already-claimed",
+            "Faixa Azul",
+            "Faixa Azul já conquistada! Estado antigo removido. "
+                .. (nextColor and ("Próxima faixa: " .. nextColor .. ".") or "Todas as faixas já foram conquistadas."),
+            8
+        )
+    end
+    return true
+end
+
+-- Faz a reconciliação antes de instalar o bloqueio persistente da etapa manual.
+pcall(DojoReconcileBlueMissionWithInventory)
+
+local function DojoGetDragonTalonMastery()
+    local best = nil
+    local ok, items = pcall(function() return module.GetItemInventory() end)
+    if ok and type(items) == "table" then
+        for _, item in ipairs(items) do
+            if string.lower(tostring(item.Name or "")) == "dragon talon" then
+                best = tonumber(item.Mastery) or best
+            end
+        end
+    end
+    local containers = {plr:FindFirstChild("Backpack")}
+    if plr.Character then containers[#containers + 1] = plr.Character end
+    for _, container in ipairs(containers) do
+        if container then
+            local tool = container:FindFirstChild("Dragon Talon")
+            local level = tool and tool:FindFirstChild("Level")
+            if level and tonumber(level.Value) then best = tonumber(level.Value) end
+        end
+    end
+    return best
+end
+
+local function DojoSetStatus(content)
+    pcall(function() DojoBeltStatusParagraph:SetDesc(tostring(content or "")) end)
+end
+
+local function DojoSetCooldownStatus(content)
+    pcall(function() DojoCooldownStatusParagraph:SetDesc(tostring(content or "")) end)
+end
+
+local function DojoUpdateStatus()
+    local nextIndex, ownedCount = DojoGetNextBeltIndex()
+    local lastOwned = nextIndex - 1
+    local ownedName = lastOwned > 0 and DojoBeltColors[lastOwned] or nil
+    local nextName = DojoBeltColors[nextIndex]
+    local line = "Faixas confirmadas: " .. tostring(ownedCount) .. "/8"
+    if ownedName then line = line .. "\nÚltima conquistada: " .. ownedName end
+    if DojoState.questName and DojoQuestNames[DojoState.questName] then
+        local activeIndex = DojoQuestNames[DojoState.questName]
+        line = line .. "\nEm andamento: " .. DojoState.questName .. " — Faixa " .. DojoBeltColors[activeIndex]
+    elseif nextName then
+        line = line .. "\nPróxima necessária: Faixa " .. nextName
+    else
+        line = line .. "\nTodas as oito faixas foram detectadas no inventário."
+    end
+    if DojoState.activity then
+        line = line .. "\nAutomação: " .. DojoState.activity
+    end
+    if DojoState.manualNotice then
+        line = line .. "\nAção necessária: " .. DojoState.manualNotice
+    end
+    DojoSetStatus(line)
+
+    if DojoState.cooldown then
+        DojoSetCooldownStatus(DojoState.cooldownText or "Cooldown de 12 horas detectado pelo treinador.")
+    else
+        DojoSetCooldownStatus("Nenhum cooldown confirmado nesta sessão. O treinador será consultado ao ativar uma faixa.")
+    end
+end
+
+local function DojoRestoreManagedSettings()
+    for key, entry in pairs(DojoState.managedSettings) do
+        Settings[key] = entry.value
+    end
+    DojoState.managedSettings = {}
+end
+
+local function DojoSetManagedSetting(key, value)
+    if DojoState.managedSettings[key] == nil then
+        DojoState.managedSettings[key] = {value = Settings[key]}
+    end
+    Settings[key] = value
+end
+
+local DojoSafeMove = nil
+
+local function DojoStopBoat()
+    pcall(function()
+        local char = plr.Character
+        local root = char and (char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart)
+        local velocity = root and root:FindFirstChild("MakoDojoBoatVelocity")
+        if velocity then velocity:Destroy() end
+        module.NoClipBoat(false)
+    end)
+end
+
+module.Dojo.Stop = function()
+    DojoSafeMove = nil
+    DojoRestoreManagedSettings()
+    DojoStopBoat()
+    DojoState.activeIndex = nil
+    DojoState.questName = nil
+    DojoState.manualNotice = nil
+    DojoState.activity = nil
+    DojoState.lastRequestAt = 0
+    DojoState.lastClaimAt = 0
+    DojoState.dinoBoneBaseline = nil
+    DojoState.blueFruitSequenceId = (DojoState.blueFruitSequenceId or 0) + 1
+    DojoState.blueFruitWatcherInitialized = false
+    DojoState.blueFruitSeenTools = nil
+    DojoState.blueWorldFruitBaseline = nil
+    DojoState.blueFruitPicked = false
+    DojoState.blueFruitPickupPosition = nil
+    DojoState.blueFruitPickupPlayer = nil
+    DojoState.blueFruitReturnCandidate = false
+    DojoState.blueFruitReturnChecking = nil
+    DojoState.setting = nil
+    -- Não apague Settings["Dojo Active Quest"] aqui: desligar o toggle não cancela
+    -- a missão do servidor; ela será recuperada na próxima ativação.
+    DojoQuestClaimed = false
+    DojoQuestText = ""
+    DojoUpdateStatus()
+end
+
+local function DojoDisableActiveToggle()
+    Settings["Auto Dojo Trainer"] = false
+    pcall(function() AutoDojoTrainer:SetValue(false) end)
+    DojoState.setting = nil
+    DojoState.requestedIndex = nil
+end
+
+local function DojoHandleCooldown(response)
+    local seconds = DojoCooldownSeconds(response)
+    DojoState.cooldown = true
+    if seconds then
+        DojoState.cooldownText = "Cooldown de 12 horas ativo. Tempo informado pelo servidor: " .. DojoFormatTime(seconds)
+    else
+        DojoState.cooldownText = "Cooldown de 12 horas ativo. O servidor não informou o tempo restante exato."
+    end
+    DojoSetCooldownStatus(DojoState.cooldownText)
+    DojoNotifyOnce("cooldown", "Dojo do Dragão", "Você está no cooldown de 12 horas do Treinador. A automação foi pausada.", 60)
+    DojoRestoreManagedSettings()
+    DojoStopBoat()
+    Settings["Dojo Active Quest"] = nil
+    pcall(module.Save)
+    DojoDisableActiveToggle()
+    DojoState.activeIndex = nil
+    DojoState.questName = nil
+    DojoState.manualNotice = nil
+    DojoState.activity = nil
+    DojoUpdateStatus()
+end
+
+local function DojoSelectActiveBelt()
+    if not Settings["Auto Dojo Trainer"] then return nil, nil end
+    local index = DojoGetNextBeltIndex()
+    return index, "Auto Dojo Trainer"
+end
+
+local function DojoPrepareBoat()
+    local char = plr.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local root = char and (char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart)
+    if not char or not hum or hum.Health <= 0 or not root then return nil, nil end
+    local boat = module.GetLocalBoat()
+    if not boat then
+        if module.GetDistance(DojoDockPosition.Position) > 45 then
+            module.Tweento(DojoDockPosition)
+        else
+            task.wait(0.25)
+            module.FireRemotes("BuyBoat", "Guardian")
+        end
+        return nil, nil
+    end
+    local seat = boat:FindFirstChild("VehicleSeat")
+    if not seat then return nil, nil end
+    if hum.Sit ~= true then
+        DojoStopBoat()
+        module.Tweento(seat.CFrame * CFrame.new(0, 2, 0))
+        return boat, nil
+    end
+    module.NoClipBoat(true)
+    local bodyVelocity = root:FindFirstChild("MakoDojoBoatVelocity")
+    if not bodyVelocity then
+        bodyVelocity = Instance.new("BodyVelocity")
+        bodyVelocity.Name = "MakoDojoBoatVelocity"
+        bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+        bodyVelocity.Parent = root
+    end
+    return boat, bodyVelocity
+end
+
+local function DojoDriveBoat(direction)
+    local boat, bodyVelocity = DojoPrepareBoat()
+    if not boat or not bodyVelocity then return false end
+    if typeof(direction) ~= "Vector3" or direction.Magnitude < 0.01 then return true end
+    local speed = module.BoatSpeed and module.BoatSpeed(260) or 260
+    bodyVelocity.Velocity = direction.Unit * speed
+    local seat = boat:FindFirstChild("VehicleSeat")
+    if seat then seat.CFrame = CFrame.new(seat.Position.X, 24, seat.Position.Z) end
+    return true
+end
+
+-- Voo seguro exclusivo do Dojo: em deslocamentos longos, primeiro sobe,
+-- depois atravessa o mapa em altura constante e só então desce sobre o destino.
+-- Isso evita que o Tween diagonal atravesse o oceano e deixe o personagem submerso.
+local function DojoWaterSurfaceY()
+    local map = WS:FindFirstChild("Map")
+    local water = map and map:FindFirstChild("WaterBase-Plane")
+    if water and water:IsA("BasePart") then
+        return water.Position.Y + (water.Size.Y * 0.5)
+    end
+    return 0
+end
+
+-- Detecta a Submerged Island por local exato, nome de mapa ou coordenada submersa
+-- dentro da região de Tiki. Apenas estar abaixo da água, longe de Tiki, não basta.
+local function DojoIsAtSubmergedIsland(rootOverride)
+    local root = rootOverride or (plr.Character and plr.Character:FindFirstChild("HumanoidRootPart"))
+    if not root then return false end
+
+    local exactLocation = string.lower(tostring(plr:GetAttribute("ExactLocation") or ""))
+    if string.find(exactLocation, "submerged", 1, true)
+        or string.find(exactLocation, "underwater", 1, true)
+        or string.find(exactLocation, "submersa", 1, true) then
+        return true
+    end
+
+    local map = WS:FindFirstChild("Map")
+    -- Um modelo "Submerged" carregado no Map não prova que o jogador está lá:
+    -- só vale se o personagem realmente estiver abaixo da água.
+    if map and root.Position.Y < DojoWaterSurfaceY() - 40 then
+        for _, child in ipairs(map:GetChildren()) do
+            local name = string.lower(tostring(child.Name or ""))
+            if string.find(name, "submerged", 1, true)
+                or string.find(name, "underwater", 1, true)
+                or string.find(name, "submersa", 1, true) then
+                return true
+            end
+        end
+    end
+
+    local waterTop = DojoWaterSurfaceY()
+    if root.Position.Y >= waterTop - 40 then return false end
+    local tyrantInfo = module.Bosses and module.Bosses["Tyrant of the Skies"]
+    local tikiPosition = tyrantInfo and tyrantInfo.Position and tyrantInfo.Position.Position
+    if not tikiPosition then
+        tikiPosition = Vector3.new(-16252, 153, 1394)
+    end
+    local dx = root.Position.X - tikiPosition.X
+    local dz = root.Position.Z - tikiPosition.Z
+    return (dx * dx + dz * dz) <= (5500 * 5500)
+end
+
+-- Declarada antes do voo seguro para permitir que a rota submersa seja iniciada
+-- automaticamente pelo próprio controlador, sem exigir entrada manual do jogador.
+local DojoEnterSubmergedIsland
+
+local function DojoSafeFlyTo(target, skipPortal)
+    local char = plr.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not root or not hum or hum.Health <= 0 then
+        DojoSafeMove = nil
+        return false
+    end
+
+    if typeof(target) == "Vector3" then
+        target = CFrame.new(target)
+    end
+    if typeof(target) ~= "CFrame" then return false end
+
+    local targetPosition = target.Position
+    local rotation = target - target.Position
+    local totalDistance = (targetPosition - root.Position).Magnitude
+    local waterTop = DojoWaterSurfaceY()
+    local playerUnderwater = root.Position.Y < waterTop - 40
+    local targetUnderwater = targetPosition.Y < waterTop - 40
+
+    -- Na Submerged Island, voar até a altura da superfície faz o jogo expulsar
+    -- o jogador para Tiki Outpost. Quando ambos os pontos estão submersos,
+    -- todo o trajeto permanece abaixo do teto da água e não usa portais.
+    if playerUnderwater and targetUnderwater then
+        if totalDistance <= 100 then
+            DojoSafeMove = nil
+            module.Tweento(target, true)
+            return true
+        end
+
+        if not DojoSafeMove
+            or DojoSafeMove.Character ~= char
+            or DojoSafeMove.Underwater ~= true
+            or (DojoSafeMove.Target - targetPosition).Magnitude > 12 then
+            local cruiseY = math.min(math.max(root.Position.Y, targetPosition.Y) + 22, waterTop - 65)
+            DojoSafeMove = {
+                Character = char,
+                Target = targetPosition,
+                CruiseY = cruiseY,
+                Stage = "lift",
+                Underwater = true,
+            }
+        end
+
+        local state = DojoSafeMove
+        local horizontalOffset = Vector3.new(
+            targetPosition.X - root.Position.X,
+            0,
+            targetPosition.Z - root.Position.Z
+        )
+
+        if state.Stage == "lift" then
+            if math.abs(root.Position.Y - state.CruiseY) > 8 then
+                module.Tweento(CFrame.new(root.Position.X, state.CruiseY, root.Position.Z), true)
+                return false
+            end
+            state.Stage = "horizontal"
+        end
+
+        if state.Stage == "horizontal" then
+            if horizontalOffset.Magnitude > 10 then
+                module.Tweento(CFrame.new(targetPosition.X, state.CruiseY, targetPosition.Z) * rotation, true)
+                return false
+            end
+            state.Stage = "descend"
+        end
+
+        if state.Stage == "descend" then
+            if (root.Position - targetPosition).Magnitude > 8 then
+                module.Tweento(target, true)
+                return false
+            end
+            state.Stage = "complete"
+        end
+        return state.Stage == "complete"
+    end
+
+    -- Quando o alvo fica na Submerged Island, não atravessa a água por voo.
+    -- Inicia a rota normal pelo Submarine Worker em Tiki Outpost.
+    if not playerUnderwater and targetUnderwater then
+        DojoSafeMove = nil
+        if DojoEnterSubmergedIsland then
+            return DojoEnterSubmergedIsland()
+        end
+        DojoState.activity = "preparando a entrada pelo Submarine Worker."
+        DojoSetStatus("Faixa Branca: preparando a viagem para a Submerged Island...")
+        return false
+    end
+
+    -- Para alvos próximos, mantém o movimento curto que já existia.
+    if totalDistance <= 180 then
+        DojoSafeMove = nil
+        module.Tweento(target, skipPortal == true)
+        return true
+    end
+
+    if not DojoSafeMove
+        or DojoSafeMove.Character ~= char
+        or DojoSafeMove.Underwater == true
+        or (DojoSafeMove.Target - targetPosition).Magnitude > 12 then
+        local cruiseY = math.max(root.Position.Y, targetPosition.Y, waterTop + 120) + 40
+        DojoSafeMove = {
+            Character = char,
+            Target = targetPosition,
+            CruiseY = cruiseY,
+            Stage = "lift",
+            Underwater = false,
+        }
+    end
+
+    local state = DojoSafeMove
+    local horizontalOffset = Vector3.new(
+        targetPosition.X - root.Position.X,
+        0,
+        targetPosition.Z - root.Position.Z
+    )
+
+    if state.Stage == "lift" then
+        if math.abs(root.Position.Y - state.CruiseY) > 10 then
+            module.Tweento(CFrame.new(root.Position.X, state.CruiseY, root.Position.Z), skipPortal == true)
+            return false
+        end
+        state.Stage = "horizontal"
+    end
+
+    if state.Stage == "horizontal" then
+        if horizontalOffset.Magnitude > 16 then
+            module.Tweento(CFrame.new(targetPosition.X, state.CruiseY, targetPosition.Z) * rotation, skipPortal == true)
+            return false
+        end
+        state.Stage = "descend"
+    end
+
+    if state.Stage == "descend" then
+        if (root.Position - targetPosition).Magnitude > 10 then
+            module.Tweento(target, skipPortal == true)
+            return false
+        end
+        state.Stage = "complete"
+    end
+
+    return state.Stage == "complete"
+end
+
+-- Entrada automatizada na Submerged Island usando o Submarine Worker.
+-- Não chama RemoteFunction desconhecida: usa o NPC real, ProximityPrompt/ClickDetector
+-- ou a tecla normal de interação e confirma as opções visíveis Yes/Sim na interface.
+DojoEnterSubmergedIsland = function()
+    local char = plr.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not root or not hum or hum.Health <= 0 then return false end
+
+    local waterTop = DojoWaterSurfaceY()
+    if DojoIsAtSubmergedIsland(root) then
+        DojoState.submarineEntry = nil
+        DojoState.submergedConfirmedAt = tick()
+        DojoState.activity = "na Submerged Island; procurando os NPCs válidos."
+        DojoState.manualNotice = nil
+        DojoSetStatus("Faixa Branca: chegada à Submerged Island confirmada; permanecendo na ilha para procurar os NPCs.")
+        return true
+    end
+
+    local state = DojoState.submarineEntry
+    if type(state) ~= "table" then
+        state = {lastScan = 0, lastInteract = 0, yesCount = 0, lastYesAt = 0, lastYesText = "", lastButton = nil}
+        DojoState.submarineEntry = state
+    end
+
+    -- Procura o NPC vivo dinamicamente, escolhendo a cópia na superfície de Tiki
+    -- (e não a eventual cópia que exista dentro da própria Submerged Island).
+    local worker = state.worker
+    local workerCFrame = nil
+    local function considerWorker(candidate)
+        if not candidate or not candidate:IsA("Model") or candidate.Name ~= "Submarine Worker" then return end
+        local ok, pivot = pcall(function() return candidate:GetPivot() end)
+        if not ok or typeof(pivot) ~= "CFrame" then return end
+        if pivot.Position.Y < waterTop - 40 then return end
+        if not workerCFrame or (pivot.Position - root.Position).Magnitude < (workerCFrame.Position - root.Position).Magnitude then
+            worker = candidate
+            workerCFrame = pivot
+        end
+    end
+
+    if tick() - (state.lastScan or 0) >= 5 then
+        state.lastScan = tick()
+        worker = nil
+        workerCFrame = nil
+        local npcFolder = WS:FindFirstChild("NPCs")
+        if npcFolder then
+            for _, candidate in ipairs(npcFolder:GetDescendants()) do
+                considerWorker(candidate)
+            end
+        end
+        if not worker then
+            for _, candidate in ipairs(NPCs or {}) do
+                if candidate and candidate:IsDescendantOf(WS) then
+                    considerWorker(candidate)
+                end
+            end
+        end
+        if not worker then
+            -- Última busca: alguns servidores colocam o NPC fora de Workspace.NPCs.
+            for _, candidate in ipairs(WS:GetDescendants()) do
+                considerWorker(candidate)
+            end
+        end
+        state.worker = worker
+        state.workerCFrame = workerCFrame
+    else
+        if worker and worker.Parent and worker:IsDescendantOf(WS) then
+            local ok, pivot = pcall(function() return worker:GetPivot() end)
+            if ok and typeof(pivot) == "CFrame" and pivot.Position.Y >= waterTop - 40 then
+                workerCFrame = pivot
+            end
+        end
+        workerCFrame = workerCFrame or state.workerCFrame
+    end
+
+    -- Se o NPC vivo ainda não foi carregado, procura sua posição de referência no cache.
+    if not workerCFrame then
+        local bestPosition, bestDistance = nil, math.huge
+        for _, candidate in ipairs(NPCs or {}) do
+            if candidate and candidate:IsA("Model") and candidate.Name == "Submarine Worker" then
+                local ok, pivot = pcall(function() return candidate:GetPivot() end)
+                if ok and typeof(pivot) == "CFrame" and pivot.Position.Y >= waterTop - 40 then
+                    local distance = (pivot.Position - root.Position).Magnitude
+                    if distance < bestDistance then
+                        bestPosition = pivot
+                        bestDistance = distance
+                    end
+                end
+            end
+        end
+        if not bestPosition then
+            local ok, cachedPosition = pcall(function() return module.GetNPCs("Submarine Worker") end)
+            if ok and typeof(cachedPosition) == "CFrame" and cachedPosition.Position.Y >= waterTop - 40 then
+                bestPosition = cachedPosition
+            end
+        end
+        workerCFrame = bestPosition
+        state.workerCFrame = workerCFrame
+    end
+
+    if not workerCFrame then
+        -- A posição do Tyrant já existe na tabela original de chefes e serve apenas
+        -- como ponto de chegada a Tiki Outpost para carregar o porto/NPC.
+        local tyrantInfo = module.Bosses and module.Bosses["Tyrant of the Skies"]
+        local tikiCFrame = tyrantInfo and tyrantInfo.Position
+        if typeof(tikiCFrame) == "CFrame" and module.GetDistance(tikiCFrame) > 180 then
+            DojoState.activity = "indo até Tiki Outpost para carregar o Sub Port 01."
+            DojoState.manualNotice = "procurando o Submarine Worker atrás dos Sun-kissed Warriors."
+            DojoSetStatus("Faixa Branca: indo até Tiki Outpost para acessar a Submerged Island...")
+            DojoSafeFlyTo(tikiCFrame * CFrame.new(0, 35, 0))
+            return false
+        end
+        DojoState.activity = "procurando o Submarine Worker em Sub Port 01."
+        DojoState.manualNotice = "não encontrei o NPC carregado. Aguarde o Sub Port 01 carregar; se o NPC não aparecer, confirme a viagem manualmente."
+        DojoSetStatus("Faixa Branca: aguardando o Submarine Worker em Sub Port 01...")
+        DojoNotifyOnce("submarine-worker-not-found", "Faixa Branca", "Não encontrei o Submarine Worker carregado. Estou aguardando o Sub Port 01 aparecer no mapa.", 25)
+        return false
+    end
+
+    local interactionPosition = workerCFrame * CFrame.new(0, 0, 5)
+    local distance = (root.Position - workerCFrame.Position).Magnitude
+    if distance > 14 then
+        state.yesCount = 0
+        state.lastButton = nil
+        state.lastYesText = ""
+        DojoState.activity = "indo ao Submarine Worker em Sub Port 01."
+        DojoState.manualNotice = "a viagem para os NPCs de Admittance começa depois do transporte submarino."
+        DojoSetStatus("Faixa Branca: indo ao Submarine Worker — distância " .. tostring(math.floor(distance)) .. " studs.")
+        -- Voo em etapas: evita descer diagonalmente até o oceano no caminho de Hydra a Tiki.
+        DojoSafeFlyTo(interactionPosition, true)
+        return false
+    end
+
+    -- Lê só o texto do jogo (ignora o painel do próprio hub) e usa frases específicas
+    -- do diálogo; palavras soltas como "ride"/"thanks"/"submarine" davam falso positivo.
+    local function readWorkerDialogueText()
+        local parts = {}
+        pcall(function()
+            for _, object in ipairs(plr.PlayerGui:GetDescendants()) do
+                if object:IsA("TextLabel") or object:IsA("TextButton") then
+                    local visible, current = true, object
+                    while current and current ~= plr.PlayerGui do
+                        if current:IsA("GuiObject") and not current.Visible then visible = false break end
+                        current = current.Parent
+                    end
+                    local text = tostring(object.Text or "")
+                    local lower = string.lower(text)
+                    if visible and text ~= ""
+                        and not string.find(lower, "faixa", 1, true)
+                        and not string.find(lower, "automação", 1, true)
+                        and not string.find(lower, "ação necessária", 1, true)
+                        and not string.find(lower, "mako hub", 1, true) then
+                        parts[#parts + 1] = text
+                    end
+                end
+            end
+        end)
+        return table.concat(parts, " | ")
+    end
+    local uiText = string.lower(readWorkerDialogueText())
+    local workerUnlocked = string.find(uiText, "earned our trust", 1, true)
+        or string.find(uiText, "want to take a ride", 1, true)
+        or string.find(uiText, "give you a ride", 1, true)
+        or string.find(uiText, "homeland down below", 1, true)
+        or string.find(uiText, "take you to", 1, true)
+    local workerDialogue = workerUnlocked
+        or string.find(uiText, "homeland", 1, true)
+        or string.find(uiText, "submerged island", 1, true)
+        or string.find(uiText, "island weren't occupied", 1, true)
+        or string.find(uiText, "island were not occupied", 1, true)
+    local workerLocked = ((string.find(uiText, "fuel", 1, true) and string.find(uiText, "bandit", 1, true))
+        or string.find(uiText, "island weren't occupied", 1, true)
+        or string.find(uiText, "island were not occupied", 1, true)
+        or (string.find(uiText, "combustível", 1, true) and string.find(uiText, "bandido", 1, true)))
+        and not workerUnlocked
+
+    if workerLocked then
+        DojoState.activity = "viagem bloqueada pelo Submarine Worker."
+        DojoState.manualNotice = "o Worker ainda não liberou a viagem; é necessário derrotar Tyrant of the Skies."
+        DojoSetStatus("Faixa Branca: acesso à Submerged Island bloqueado pelo jogo.")
+        DojoNotifyOnce("submarine-locked", "Submerged Island bloqueada", "A viagem para a Submerged Island está bloqueada. Ative a opção Auto Tyrant of the skies na aba de farm e conclua a derrota do chefe em Tiki Outpost; depois reative Auto Pegar Faixas Contínuas.", 60)
+        DojoDisableActiveToggle()
+        return false
+    end
+
+    local function isVisible(guiObject)
+        local current = guiObject
+        while current and current ~= plr.PlayerGui do
+            if current:IsA("GuiObject") and not current.Visible then return false end
+            current = current.Parent
+        end
+        return true
+    end
+
+    local yesButton = nil
+    local function normalizedButtonText(value)
+        local label = string.lower(tostring(value or ""))
+        label = label:gsub("[%p%c]", " "):gsub("%s+", " ")
+        return label:match("^%s*(.-)%s*$") or label
+    end
+    local function isAffirmativeLabel(value)
+        local label = normalizedButtonText(value)
+        local padded = " " .. label .. " "
+        return label == "yes" or label == "sim" or label == "confirmar"
+            or label == "aceitar" or label == "sure" or label == "continue"
+            or label == "take a ride" or label == "travel" or label == "viajar"
+            or label == "submerged island" or label == "homeland"
+            or string.find(padded, " yes ", 1, true) ~= nil
+            or string.find(padded, " sim ", 1, true) ~= nil
+            or string.find(label, "take a ride", 1, true) ~= nil
+            or string.find(label, "submerged island", 1, true) ~= nil
+            or string.find(label, "homeland", 1, true) ~= nil
+    end
+    for _, guiObject in ipairs(plr.PlayerGui:GetDescendants()) do
+        if guiObject:IsA("GuiButton") and guiObject.Active and isVisible(guiObject) then
+            local buttonText = guiObject:IsA("TextButton") and guiObject.Text or ""
+            local combinedLabel = tostring(buttonText) .. " " .. tostring(guiObject.Name)
+            if isAffirmativeLabel(combinedLabel) then
+                yesButton = guiObject
+                break
+            end
+        elseif guiObject:IsA("TextLabel") and isVisible(guiObject) and isAffirmativeLabel(guiObject.Text) then
+            local parent = guiObject.Parent
+            while parent and parent ~= plr.PlayerGui and not parent:IsA("GuiButton") do
+                parent = parent.Parent
+            end
+            if parent and parent:IsA("GuiButton") and parent.Active and isVisible(parent) then
+                yesButton = parent
+                break
+            end
+        end
+    end
+
+    local now = tick()
+    if yesButton and (workerDialogue or state.yesCount > 0) then
+        local canConfirm = state.yesCount == 0 or now - (state.lastYesAt or 0) >= 1.2
+        if canConfirm then
+            local clicked = pcall(function() yesButton:Activate() end)
+            if clicked then
+                state.yesCount = math.min(2, (state.yesCount or 0) + 1)
+                state.lastYesAt = now
+                state.lastYesText = uiText
+                state.lastButton = yesButton
+                DojoState.activity = "confirmando a viagem do submarino (" .. tostring(state.yesCount) .. "/2)."
+                DojoState.manualNotice = "aguardando o transporte para a Submerged Island."
+                DojoSetStatus("Faixa Branca: confirmando viagem do Submarine Worker (" .. tostring(state.yesCount) .. "/2)...")
+                return false
+            end
+        end
+    end
+
+    if state.yesCount >= 2 and now - (state.lastYesAt or 0) < 8 then
+        DojoState.activity = "aguardando o teleporte do submarino."
+        DojoSetStatus("Faixa Branca: confirmações enviadas; aguardando chegada à Submerged Island...")
+        return false
+    elseif state.yesCount >= 2 and now - (state.lastYesAt or 0) >= 8 then
+        state.yesCount = 0
+        state.lastButton = nil
+        state.lastYesText = ""
+    end
+
+    if yesButton or (workerDialogue and now - (state.lastInteract or 0) < 8) then
+        if not yesButton and now - (state.lastKeyConfirmAt or 0) >= 2.5 then
+            state.lastKeyConfirmAt = now
+            pcall(function()
+                VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Return, false, game)
+                task.wait(0.06)
+                VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Return, false, game)
+            end)
+        end
+        DojoState.activity = "diálogo de viagem aberto; procurando/confirmando a opção afirmativa."
+        if yesButton then
+            DojoState.manualNotice = nil
+        else
+            DojoState.manualNotice = "o diálogo foi aberto, mas não encontrei botão afirmativo; tentando confirmar pelo teclado."
+        end
+        DojoSetStatus("Faixa Branca: diálogo do Submarine Worker aberto; tentando confirmar automaticamente a viagem...")
+    elseif now - (state.lastInteract or 0) >= 1.8 then
+        state.lastInteract = now
+        local interacted = false
+        if worker and worker.Parent then
+            local prompt = worker:FindFirstChildWhichIsA("ProximityPrompt", true)
+            if prompt and prompt.Enabled and type(fireproximityprompt) == "function" then
+                interacted = pcall(function() fireproximityprompt(prompt) end)
+            end
+            if not interacted then
+                local detector = worker:FindFirstChildWhichIsA("ClickDetector", true)
+                if detector and type(fireclickdetector) == "function" then
+                    interacted = pcall(function() fireclickdetector(detector) end)
+                end
+            end
+        end
+        if not interacted then
+            pcall(function()
+                VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+                task.wait(0.08)
+                VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+            end)
+        end
+        DojoState.activity = "interagindo com o Submarine Worker."
+        DojoState.manualNotice = "aguardando a opção de viagem aparecer."
+        DojoSetStatus("Faixa Branca: interagindo com o Submarine Worker em Sub Port 01...")
+    else
+        DojoState.activity = "aguardando a confirmação do Submarine Worker."
+        DojoSetStatus("Faixa Branca: aguardando a opção de viagem do submarino...")
+    end
+    return false
+end
+
+local function DojoAttackTarget(target, useSafeFlight)
+    if not target or not module.IsAlive(target) then return end
+    module.EnableBuso()
+    module.EquipWeapon()
+    pcall(function() module.BringEnemies(target, true) end)
+    local root = target:FindFirstChild("HumanoidRootPart")
+    if root then
+        local attackPosition = root.CFrame * CFrame.new(0, 30, 0)
+        if useSafeFlight then
+            DojoSafeFlyTo(attackPosition)
+        else
+            module.Tweento(attackPosition)
+        end
+    end
+end
+
+local function DojoRunWhiteBelt()
+    local playerLevel = tonumber(plr.Data and plr.Data.Level and plr.Data.Level.Value) or 0
+
+    -- Contador local de kills (reserva caso o painel não mostre X/Y).
+    local trackedTarget = DojoState.whiteTarget
+    if trackedTarget and (not trackedTarget.Parent or not module.IsAlive(trackedTarget)) then
+        DojoState.whiteKills = (DojoState.whiteKills or 0) + 1
+        DojoState.whiteTarget = nil
+    end
+    local mobNames = {}
+    local seenNames = {}
+
+    local function normalizeMobName(name)
+        name = tostring(name or "")
+        if module.RemoveLv then
+            local ok, cleaned = pcall(module.RemoveLv, name)
+            if ok and type(cleaned) == "string" then name = cleaned end
+        end
+        name = string.lower(name)
+        name = name:gsub("%s*%[?lv%.?%s*%d+%]?", "")
+        name = name:gsub("%s*%(%s*lv%.?%s*%d+%s*%)", "")
+        name = name:gsub("%s+", " ")
+        name = name:gsub("^%s+", ""):gsub("%s+$", "")
+        return name
+    end
+
+    local function addMobName(name)
+        if type(name) ~= "string" or name == "" then return end
+        local normalized = normalizeMobName(name)
+        if normalized ~= "" and not seenNames[normalized] then
+            seenNames[normalized] = true
+            table.insert(mobNames, name)
+        end
+    end
+
+    -- Fonte principal: o NPC da missão de nível atual e o alvo do GuideModule.
+    local levelData = (module.GetQuests and module.GetQuests()) or {}
+    local selectedQuest = levelData
+    if Settings["Double Quest"] and module.GetDoubleQuest then
+        local doubleQuest = module.GetDoubleQuest()
+        if type(doubleQuest) == "table" and doubleQuest.Mob then
+            selectedQuest = doubleQuest
+        end
+    end
+    if module.GetDataQuest then addMobName(module.GetDataQuest()) end
+    addMobName(selectedQuest.Mob)
+    addMobName(levelData.Mob)
+
+    -- Admittance aceita qualquer inimigo até 100 níveis de diferença.
+    -- Na faixa de nível 2600–2800, estes inimigos da Submerged Island são
+    -- candidatos válidos. Para Lv. 2800, entram High Disciple e Grand Devotee.
+    local knownSubmergedMobs = {
+        {Name = "Reef Bandit", Level = 2600},
+        {Name = "Coral Pirate", Level = 2625},
+        {Name = "Sea Chanter", Level = 2650},
+        {Name = "Ocean Prophet", Level = 2675},
+        {Name = "High Disciple", Level = 2700},
+        {Name = "Grand Devotee", Level = 2725},
+    }
+    for _, info in ipairs(knownSubmergedMobs) do
+        if math.abs(playerLevel - info.Level) <= 100 then
+            addMobName(info.Name)
+        end
+    end
+
+    -- Também lê o título da missão comum visível (inclui a tradução portuguesa).
+    -- Isso ajuda a manter o farm alinhado com o objetivo que o jogador aceitou.
+    local questGui = plr.PlayerGui:FindFirstChild("Main")
+        and plr.PlayerGui.Main:FindFirstChild("Quest")
+    local questVisible = questGui and questGui.Visible == true
+    if questVisible then
+        pcall(function()
+            for _, object in ipairs(questGui:GetDescendants()) do
+                if object:IsA("TextLabel") or object:IsA("TextButton") then
+                    local text = string.lower(tostring(object.Text or ""))
+                    if string.find(text, "grand devotee", 1, true)
+                        or string.find(text, "grande devoto", 1, true) then
+                        addMobName("Grand Devotee")
+                    elseif string.find(text, "high disciple", 1, true)
+                        or string.find(text, "alto discípulo", 1, true)
+                        or string.find(text, "alto discipulo", 1, true) then
+                        addMobName("High Disciple")
+                    end
+                end
+            end
+        end)
+    end
+
+    local currentRoot = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+    local isSubmergedArea = DojoIsAtSubmergedIsland(currentRoot)
+    if isSubmergedArea then
+        -- Na ilha submersa, ignore o GuideModule/questpoint antigo da Hydra/Tiki.
+        -- Admittance aceita mobs próximos do nível, e estes são os alvos locais válidos.
+        mobNames = {}
+        seenNames = {}
+        for _, info in ipairs(knownSubmergedMobs) do
+            if math.abs(playerLevel - info.Level) <= 100 then
+                addMobName(info.Name)
+            end
+        end
+        if questVisible then
+            local visibleQuestText = string.lower(DojoReadVisibleText())
+            if string.find(visibleQuestText, "grand devotee", 1, true)
+                or string.find(visibleQuestText, "grande devoto", 1, true) then
+                addMobName("Grand Devotee")
+            end
+            if string.find(visibleQuestText, "high disciple", 1, true)
+                or string.find(visibleQuestText, "alto discípulo", 1, true)
+                or string.find(visibleQuestText, "alto discipulo", 1, true) then
+                addMobName("High Disciple")
+            end
+        end
+    end
+
+    if #mobNames == 0 then
+        DojoState.activity = "aguardando identificação de NPC com diferença de até 100 níveis."
+        DojoState.manualNotice = "não consegui identificar os NPCs válidos para Admittance."
+        DojoSetStatus("Faixa Branca: " .. DojoState.manualNotice)
+        DojoNotifyOnce("white-no-mob", "Faixa Branca", "Não consegui identificar NPCs dentro da faixa de 100 níveis. Confira os dados da missão e do nível.", 20)
+        return
+    end
+
+    local root = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+
+    local enemy = nil
+    local bestDistance = math.huge
+    local enemiesFolder = WS:FindFirstChild("Enemies")
+    if enemiesFolder then
+        for _, candidate in ipairs(enemiesFolder:GetChildren()) do
+            local candidateName = normalizeMobName(candidate.Name)
+            local matches = seenNames[candidateName] == true
+            if matches and candidate:IsDescendantOf(WS) and module.IsAlive(candidate) then
+                local candidateRoot = candidate:FindFirstChild("HumanoidRootPart")
+                local distance = candidateRoot and (candidateRoot.Position - root.Position).Magnitude or math.huge
+                if distance < bestDistance then
+                    enemy = candidate
+                    bestDistance = distance
+                end
+            end
+        end
+    end
+
+    -- Não usar munchit=true: isso também busca modelos-modelo na ReplicatedStorage,
+    -- que não são inimigos vivos no mapa e podem fazer o personagem mirar num alvo falso.
+    if not enemy then
+        local ok, found = pcall(function()
+            return module.VerifyEnemies(mobNames, false)
+        end)
+        if ok and found and found:IsDescendantOf(WS) and module.IsAlive(found) then
+            enemy = found
+        end
+    end
+
+    if enemy then
+        DojoState.activity = "atacando " .. tostring(enemy.Name) .. "."
+        DojoState.manualNotice = nil
+        DojoSetStatus("Faixa Branca: atacando " .. tostring(enemy.Name) .. " — Admittance. Alvos válidos: " .. table.concat(mobNames, ", "))
+        DojoState.whiteTarget = enemy
+        DojoAttackTarget(enemy, true)
+        return
+    end
+
+    -- Para níveis altos, os alvos válidos identificados acima ficam na Submerged Island.
+    -- Se ainda estiver na superfície, use o Submarine Worker. Uma vez lá embaixo,
+    -- não volte a Tiki/Hydra por causa de um alvo ou spawn que ainda não carregou.
+    local needsSubmerged = seenNames["grand devotee"] or seenNames["high disciple"]
+        or seenNames["ocean prophet"] or seenNames["sea chanter"]
+        or seenNames["coral pirate"] or seenNames["reef bandit"]
+    if needsSubmerged and not isSubmergedArea then
+        DojoEnterSubmergedIsland()
+        return
+    end
+
+    -- Procura os pontos de spawn já copiados pelo hub e, principalmente,
+    -- os marcadores originais de EnemySpawns. O cache antigo só é montado uma vez
+    -- no carregamento e pode ficar vazio caso o mapa ainda não tenha carregado.
+    local nearestSpawn = nil
+    local nearestSpawnDistance = math.huge
+    local function considerSpawn(spawnObject)
+        if not spawnObject or not spawnObject.Parent then return end
+        local normalized = normalizeMobName(spawnObject.Name)
+        if not seenNames[normalized] then return end
+
+        local position
+        if spawnObject:IsA("BasePart") then
+            position = spawnObject.Position
+        elseif spawnObject:IsA("Model") then
+            local ok, pivot = pcall(function() return spawnObject:GetPivot() end)
+            if ok and pivot then position = pivot.Position end
+        end
+        if position then
+            local distance = (position - root.Position).Magnitude
+            if distance < nearestSpawnDistance then
+                nearestSpawn = spawnObject
+                nearestSpawnDistance = distance
+            end
+        end
+    end
+
+    local cacheFolder = WS:FindFirstChild("ZinnerStorage")
+        and WS.ZinnerStorage:FindFirstChild("MobSpawning")
+    if cacheFolder then
+        for _, spawnObject in ipairs(cacheFolder:GetChildren()) do
+            considerSpawn(spawnObject)
+        end
+    end
+
+    local worldOrigin = WS:FindFirstChild("_WorldOrigin")
+    local enemySpawns = worldOrigin and worldOrigin:FindFirstChild("EnemySpawns")
+    if enemySpawns then
+        for _, spawnObject in ipairs(enemySpawns:GetDescendants()) do
+            considerSpawn(spawnObject)
+        end
+    end
+
+    if nearestSpawn then
+        local spawnCFrame
+        if nearestSpawn:IsA("BasePart") then
+            spawnCFrame = nearestSpawn.CFrame
+        elseif nearestSpawn:IsA("Model") then
+            spawnCFrame = nearestSpawn:GetPivot()
+        end
+        if spawnCFrame then
+            DojoState.activity = "indo ao spawn submerso de " .. tostring(nearestSpawn.Name) .. "."
+            DojoState.manualNotice = "procurando " .. table.concat(mobNames, " / ") .. "."
+            DojoSetStatus("Faixa Branca: indo ao spawn de " .. tostring(nearestSpawn.Name) .. " — rota " .. (root.Position.Y < DojoWaterSurfaceY() - 40 and "submersa" or "normal") .. ".")
+            DojoSafeFlyTo(spawnCFrame * CFrame.new(0, 12, 0))
+            return
+        end
+    end
+
+    -- Em Submerged Island, nunca use o quest giver comum do GuideModule como fallback:
+    -- ele pode apontar para outra ilha (ex.: Hydra) e expulsar o personagem da área correta.
+    if isSubmergedArea then
+        DojoState.activity = "na Submerged Island; aguardando carregar um Grand Devotee/High Disciple ou seu spawn."
+        DojoState.manualNotice = "não encontrei alvo/spawn carregado. Permanecerei na ilha e não retornarei à Hydra."
+        DojoSetStatus("Faixa Branca: aguardando NPC submerso. Alvos válidos: " .. table.concat(mobNames, ", ") .. " | não vou sair da Submerged Island.")
+        DojoNotifyOnce("white-submerged-wait", "Faixa Branca", "Ainda não encontrei NPC ou spawn carregado na Submerged Island. Mantive seu personagem na ilha, sem voltar à Hydra.", 25)
+        return
+    end
+
+    -- Última referência apenas fora da Submerged Island: quest giver atual.
+    local questPoint
+    local okQuestPoint, resultQuestPoint = pcall(function()
+        return module.GetQuestPoint and module.GetQuestPoint()
+    end)
+    if okQuestPoint and typeof(resultQuestPoint) == "CFrame" then
+        questPoint = resultQuestPoint
+    end
+    if questPoint and (questPoint.Position - root.Position).Magnitude > 250 then
+        DojoState.activity = "indo para a região da missão de nível para carregar os NPCs."
+        DojoState.manualNotice = "os NPCs ainda não estão carregados; indo ao ponto da missão para atualizar o mapa."
+        DojoSetStatus("Faixa Branca: indo à região dos NPCs válidos — " .. table.concat(mobNames, " / "))
+        DojoSafeFlyTo(questPoint * CFrame.new(0, 12, 0))
+        return
+    end
+
+    DojoState.activity = "aguardando carregamento dos NPCs e dos pontos de spawn."
+    DojoState.manualNotice = "não encontrei NPC vivo nem marcador de spawn nesta região."
+    DojoSetStatus("Faixa Branca: sem alvo carregado. Procurando: " .. table.concat(mobNames, " / ") .. " | nível " .. tostring(playerLevel) .. " | altura " .. tostring(math.floor(root.Position.Y)))
+    DojoNotifyOnce("white-target-not-found", "Faixa Branca", "Não encontrei NPC vivo nem marcador de spawn para os alvos válidos. O status mostra quais nomes estão sendo procurados.", 25)
+end
+
+local function DojoRunYellowBelt()
+    -- Nesta automação, Sea Beasts são ignorados: priorize Sharks, Piranhas,
+    -- Terrorsharks e Fish Crew Members. O estado anterior do toggle será restaurado
+    -- quando a missão da faixa terminar ou for interrompida.
+    DojoSetManagedSetting("Auto Sea Beast", false)
+
+    -- Contador local de kills (reserva caso o painel não mostre X/Y).
+    local trackedTarget = DojoState.whiteTarget
+    if trackedTarget and (not trackedTarget.Parent or not module.IsAlive(trackedTarget)) then
+        DojoState.whiteKills = (DojoState.whiteKills or 0) + 1
+        DojoState.whiteTarget = nil
+    end
+    local targets = {"Shark", "Piranha", "Terrorshark", "Fish Crew Member"}
+    local enemy = module.VerifyEnemies(targets, nil, 2000)
+    if enemy and module.IsAlive(enemy) then
+        DojoState.whiteTarget = enemy
+        DojoStopBoat()
+        local char = plr.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if hum then hum.Sit = false end
+        DojoAttackTarget(enemy)
+        return
+    end
+
+    -- Não consulta CheckSeaBeast, não ativa Auto Sea Beast e não ataca esse evento.
+    DojoDriveBoat(LeviathanHuntPos)
+end
+
+local function DojoReadSeaDangerLevel()
+    local candidates = {}
+    pcall(function()
+        for key, value in pairs(plr:GetAttributes()) do
+            local keyText = string.lower(tostring(key))
+            if string.find(keyText, "danger", 1, true) or string.find(keyText, "sea", 1, true) then
+                local numericValue = tonumber(value)
+                if numericValue and numericValue >= 0 and numericValue <= 6 then
+                    candidates[#candidates + 1] = "danger level " .. tostring(numericValue)
+                else
+                    candidates[#candidates + 1] = tostring(value)
+                end
+            end
+        end
+    end)
+    pcall(function()
+        candidates[#candidates + 1] = tostring(plr:GetAttribute("ExactLocation") or "")
+    end)
+    pcall(function()
+        for _, object in ipairs(plr.PlayerGui:GetDescendants()) do
+            if object:IsA("TextLabel") or object:IsA("TextButton") then
+                local text = tostring(object.Text or "")
+                if string.find(string.lower(text), "danger", 1, true) then
+                    candidates[#candidates + 1] = text
+                end
+            end
+        end
+    end)
+    for _, candidate in ipairs(candidates) do
+        local lower = string.lower(candidate)
+        local number = lower:match("danger%s*level%s*:?%s*(%d+)")
+            or lower:match("sea%s*danger%s*:?%s*(%d+)")
+            or lower:match("danger%s*:?%s*(%d+)")
+        local parsed = tonumber(number)
+        if parsed and parsed >= 0 and parsed <= 6 then return parsed end
+    end
+    return nil
+end
+
+-- Faixa Verde (Beyond the Horizon): ficar 5 min no Sea Danger 4–6 sem o barco quebrar e sem morrer.
+-- O tempo só conta dentro do Sea Danger 4+; 5 min + 30 s de folga = 330 s.
+local GREEN_REQUIRED_SECONDS = 330
+local GREEN_MIN_X = -33000      -- a oeste deste ponto já é Sea Danger 4+ (zona 4 do script começa em ~ -32046)
+local GREEN_PATROL_A = -35500   -- patrulha entre A e B, sempre dentro das zonas 4–6
+local GREEN_PATROL_B = -41500
+local GREEN_SEA_Z = 656.75
+
+local function DojoRunGreenBelt()
+    local char = plr.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not hum or not root or hum.Health <= 0 then
+        DojoState.greenStart = nil
+        return
+    end
+
+    -- Ignora todos os eventos marítimos: desliga as automações de mar enquanto a missão roda.
+    for _, key in ipairs({"Auto Sea Beast", "Auto Terror Shark", "Auto Shark and Fish Crew Member",
+        "Auto Pirates Ship", "Auto Ghost Ship", "Auto Piranha", "Start Auto Sea Events"}) do
+        if Settings[key] then DojoSetManagedSetting(key, false) end
+    end
+
+    local now = tick()
+    local boat = module.GetLocalBoat()
+    local seat = boat and boat:FindFirstChild("VehicleSeat")
+    local posX = seat and seat.Position.X or root.Position.X
+
+    -- Nível do mar lido do HUD, no máximo a cada 1,5 s (a leitura varre a interface inteira).
+    if now - (DojoState.greenLevelAt or 0) >= 1.5 then
+        DojoState.greenLevelAt = now
+        DojoState.greenLevel = DojoReadSeaDangerLevel()
+    end
+    local danger = DojoState.greenLevel
+
+    -- Dentro da zona: usa o HUD quando ele existe; sem HUD, usa a posição (oeste de GREEN_MIN_X).
+    local inZone
+    if danger then
+        inZone = danger >= 4 and danger <= 6
+    else
+        inZone = posX <= GREEN_MIN_X and posX >= -45000
+    end
+    local sailing = boat ~= nil and hum.Sit == true
+
+    if inZone and sailing then
+        DojoState.greenStart = DojoState.greenStart or now
+        DojoState.greenLostAt = nil
+    else
+        DojoState.greenLostAt = DojoState.greenLostAt or now
+        if DojoState.greenStart and now - DojoState.greenLostAt > 8 then
+            DojoState.greenStart = nil
+            DojoNotifyOnce("green-reset", "Faixa Verde", "Saiu do Sea Danger 4+ ou ficou sem barco: a contagem de 5 min recomeça.", 20)
+        end
+    end
+    local elapsed = DojoState.greenStart and (now - DojoState.greenStart) or 0
+
+    if elapsed >= GREEN_REQUIRED_SECONDS then
+        DojoStopBoat()
+        DojoState.objectiveCompleted = true
+        DojoState.completedByKills = false
+        DojoState.atTrainerSince = nil
+        DojoNotifyOnce("green-done", "Faixa Verde", "Tempo no Sea Danger 4+ concluído. Indo resgatar a faixa verde.", 30)
+        return
+    end
+
+    -- Navegação: vai até a zona 4+ e, dentro dela, patrulha de A a B e de volta (nunca sai das zonas 4–6).
+    local targetX
+    if not inZone then
+        targetX = danger and GREEN_PATROL_B or GREEN_PATROL_A
+    else
+        DojoState.greenLeg = DojoState.greenLeg or "B"
+        local legX = DojoState.greenLeg == "A" and GREEN_PATROL_A or GREEN_PATROL_B
+        if math.abs(posX - legX) < 250 then
+            DojoState.greenLeg = DojoState.greenLeg == "A" and "B" or "A"
+            legX = DojoState.greenLeg == "A" and GREEN_PATROL_A or GREEN_PATROL_B
+        end
+        targetX = legX
+    end
+    local from = seat and seat.Position or root.Position
+    DojoDriveBoat(Vector3.new(targetX - from.X, 0, GREEN_SEA_Z - from.Z))
+
+    local boatHp = boat and boat:FindFirstChild("Humanoid") and boat.Humanoid.Value
+    if inZone and sailing then
+        DojoState.activity = string.format("navegando no Sea Danger 4+ (%d/%d s).", math.floor(elapsed), GREEN_REQUIRED_SECONDS)
+    elseif not boat then
+        DojoState.activity = "buscando/comprando um barco em Tiki Outpost."
+    else
+        DojoState.activity = "navegando até o Sea Danger 4+ (a contagem ainda não começou)."
+    end
+    DojoState.manualNotice = nil
+    DojoSetStatus("Faixa Verde: " .. DojoState.activity .. (boatHp and (" | vida do barco: " .. tostring(math.floor(boatHp))) or ""))
+end
+
+-- Detecta a mensagem do jogo "Troca finalizada. (2/5). Verifique seu inventário."
+-- (e equivalentes em inglês). Ignora as notificações do próprio hub ("Auto trade complete!").
+local function DojoHandleTradeText(text)
+    local lower = string.lower(tostring(text or ""))
+    if lower == "" or string.find(lower, "auto trade", 1, true) then return end
+    local done = string.find(lower, "troca finalizada", 1, true)
+        or string.find(lower, "trade finalized", 1, true)
+        or string.find(lower, "trade completed", 1, true)
+    if not done then return end
+    local current, goal = lower:match("%((%d+)%s*/%s*(%d+)%)")
+    local signature = tostring(current) .. "/" .. tostring(goal)
+    local now = tick()
+    -- o mesmo aviso costuma existir em vários labels; conta uma vez só
+    if DojoState.lastTradeSignature == signature and now - (DojoState.lastTradeTextAt or 0) < 4 then return end
+    DojoState.lastTradeSignature = signature
+    DojoState.lastTradeTextAt = now
+    if Settings["Dojo Orange Trade Seen"] then return end
+    -- O (x/5) é o limite diário de trades (reseta a cada 8h), não o progresso da missão:
+    -- qualquer "Troca finalizada" já conta como trade concluída.
+    if current and goal then
+        Settings["Dojo Orange Trade Progress"] = current .. "/" .. goal
+    end
+    Settings["Dojo Orange Trade Seen"] = true
+    pcall(module.Save)
+    Notify("Faixa Laranja", "Trade detectada! O script vai ao Dojo Trainer pegar a faixa.", 8)
+end
+
+if not DojoState.tradeWatcherStarted then
+    DojoState.tradeWatcherStarted = true
+    pcall(function()
+        plr.PlayerGui.DescendantAdded:Connect(function(object)
+            if object:IsA("TextLabel") or object:IsA("TextButton") then
+                task.defer(function() pcall(DojoHandleTradeText, object.Text) end)
+                pcall(function()
+                    object:GetPropertyChangedSignal("Text"):Connect(function()
+                        pcall(DojoHandleTradeText, object.Text)
+                    end)
+                end)
+            end
+        end)
+    end)
+    task.spawn(function()
+        while task.wait(0.5) do
+            pcall(function()
+                local holder = plr.PlayerGui:FindFirstChild("Notifications")
+                if holder then
+                    for _, object in ipairs(holder:GetDescendants()) do
+                        if object:IsA("TextLabel") then DojoHandleTradeText(object.Text) end
+                    end
+                end
+            end)
+        end
+    end)
+end
+
+-- Detector local da etapa manual Saikeirei (Faixa Azul).
+-- O cliente observa apenas ferramentas de fruta que entram/saem do inventário;
+-- a confirmação final continua sendo feita pelo progresso/servidor do Dojo Trainer.
+local DojoBlueFruitWatchedContainers = setmetatable({}, {__mode = "k"})
+local DojoBlueFruitCharacterWatcherConnected = false
+
+local function DojoGetFruitObjectName(object)
+    if not object then return "" end
+    local value = nil
+    pcall(function()
+        value = object:GetAttribute("OriginalName") or object:GetAttribute("FruitName")
+    end)
+    return string.lower(tostring(value or object.Name or ""))
+end
+
+local function DojoIsFruitTool(object)
+    if not object or not object:IsA("Tool") then return false end
+    local label = DojoGetFruitObjectName(object)
+    local instanceName = string.lower(tostring(object.Name or ""))
+    local tooltip = ""
+    pcall(function() tooltip = tostring(object.ToolTip or "") end)
+    label = label .. " " .. instanceName .. " " .. string.lower(tooltip)
+    return string.find(label, "fruit", 1, true) ~= nil
+        or string.find(label, "blox fruit", 1, true) ~= nil
+end
+
+local function DojoIsWorldFruit(object)
+    if not object or not (object:IsA("Model") or object:IsA("Tool")) then return false end
+    local label = DojoGetFruitObjectName(object)
+    local instanceName = string.lower(tostring(object.Name or ""))
+    local tooltip = ""
+    pcall(function() tooltip = string.lower(tostring(object.ToolTip or "")) end)
+    local fullLabel = label .. " " .. instanceName .. " " .. tooltip
+    if not string.find(fullLabel, "fruit", 1, true) then
+        return false
+    end
+    local handle = object:FindFirstChild("Handle", true)
+    return (handle and handle:IsA("BasePart")) or (object:IsA("Model") and object.PrimaryPart ~= nil)
+end
+
+local function DojoGetFruitObjectPosition(object)
+    if not object then return nil end
+    local handle = object:FindFirstChild("Handle", true)
+    if handle and handle:IsA("BasePart") then return handle.Position end
+    if object:IsA("BasePart") then return object.Position end
+    if object:IsA("Model") then
+        local ok, pivot = pcall(function() return object:GetPivot() end)
+        if ok and pivot then return pivot.Position end
+    end
+    return nil
+end
+
+local function DojoResetBlueFruitSequence()
+    DojoState.blueFruitSequenceId = (DojoState.blueFruitSequenceId or 0) + 1
+    DojoState.blueFruitSeenTools = {}
+    DojoState.blueWorldFruitBaseline = {}
+    DojoState.blueFruitPicked = false
+    DojoState.blueFruitPickupPosition = nil
+    DojoState.blueFruitPickupPlayer = nil
+    DojoState.blueFruitReturnCandidate = DojoState.blueMissionCompleted == true
+    DojoState.blueFruitReturnAt = nil
+    DojoState.blueFruitReturnChecking = {}
+
+    local containers = {}
+    local backpack = plr:FindFirstChild("Backpack")
+    if backpack then containers[#containers + 1] = backpack end
+    if plr.Character then containers[#containers + 1] = plr.Character end
+    for _, container in ipairs(containers) do
+        for _, item in ipairs(container:GetChildren()) do
+            if DojoIsFruitTool(item) then
+                DojoState.blueFruitSeenTools[item] = true
+            end
+        end
+    end
+    for _, object in ipairs(WS:GetChildren()) do
+        if DojoIsWorldFruit(object) then
+            DojoState.blueWorldFruitBaseline[object] = true
+        end
+    end
+end
+
+local function DojoIsPlayerHoldingFruitTool(object)
+    if not object then return false end
+    local backpack = plr:FindFirstChild("Backpack")
+    local character = plr.Character
+    return (backpack and object:IsDescendantOf(backpack)) == true
+        or (character and object:IsDescendantOf(character)) == true
+end
+
+local function DojoIsBlueFruitDroppedNearReturnPoint(object)
+    local position = DojoGetFruitObjectPosition(object)
+    if not position then return false end
+    local root = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+    if root and (position - root.Position).Magnitude > 100 then return false end
+    local pickupPlayer = DojoState.blueFruitPickupPlayer
+    local pickupPlayerRoot = pickupPlayer and pickupPlayer.Parent == Players
+        and pickupPlayer.Character and pickupPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if pickupPlayerRoot then
+        -- Se havia outro jogador próximo ao receber a fruta, confira a devolução perto dele.
+        if (position - pickupPlayerRoot.Position).Magnitude > 60 then return false end
+    else
+        -- Sem um jogador identificável por proximidade, use o local onde a fruta foi recebida.
+        local pickupPosition = DojoState.blueFruitPickupPosition
+        if pickupPosition and (position - pickupPosition).Magnitude > 80 then return false end
+    end
+    return true
+end
+
+local function DojoFindDroppedBlueFruit(tool)
+    local baseline = DojoState.blueWorldFruitBaseline or {}
+
+    if tool and tool:IsDescendantOf(WS) and DojoIsWorldFruit(tool)
+        and DojoIsBlueFruitDroppedNearReturnPoint(tool) then
+        return true
+    end
+
+    -- Saikeirei aceita a devolução da fruta recebida ou de outra fruta.
+    -- Por isso, qualquer fruta nova no ponto de retorno pode completar a detecção local.
+    for _, candidate in ipairs(WS:GetChildren()) do
+        if candidate ~= tool and not baseline[candidate] and DojoIsWorldFruit(candidate)
+            and DojoIsBlueFruitDroppedNearReturnPoint(candidate) then
+            return true
+        end
+    end
+    return false
+end
+
+local DojoMarkBlueMissionCompleted
+
+local function DojoWatchBlueFruitContainer(container)
+    if not container or DojoBlueFruitWatchedContainers[container] then return end
+    DojoBlueFruitWatchedContainers[container] = true
+    DojoState.blueFruitSeenTools = DojoState.blueFruitSeenTools or {}
+
+    -- Itens que já estavam guardados antes da missão não contam como fruta recebida.
+    for _, item in ipairs(container:GetChildren()) do
+        if DojoIsFruitTool(item) then
+            DojoState.blueFruitSeenTools[item] = true
+        end
+    end
+
+    container.ChildAdded:Connect(function(item)
+        if DojoState.questName ~= "Saikeirei" or not DojoIsFruitTool(item) then return end
+        local seen = DojoState.blueFruitSeenTools or {}
+        DojoState.blueFruitSeenTools = seen
+        if not seen[item] then
+            seen[item] = true
+            DojoState.blueFruitPicked = true
+            DojoState.blueFruitPickupAt = tick()
+            local character = plr.Character
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            DojoState.blueFruitPickupPosition = root and root.Position or nil
+            -- Frutas que já estavam no chão antes de receber a fruta não podem contar como devolução.
+            local worldBaseline = {}
+            for _, worldObject in ipairs(WS:GetChildren()) do
+                if DojoIsWorldFruit(worldObject) then
+                    worldBaseline[worldObject] = true
+                end
+            end
+            DojoState.blueWorldFruitBaseline = worldBaseline
+            local nearestPlayer, nearestDistance = nil, 120
+            if root then
+                for _, otherPlayer in ipairs(Players:GetPlayers()) do
+                    if otherPlayer ~= plr then
+                        local otherRoot = otherPlayer.Character and otherPlayer.Character:FindFirstChild("HumanoidRootPart")
+                        if otherRoot then
+                            local distance = (otherRoot.Position - root.Position).Magnitude
+                            if distance < nearestDistance then
+                                nearestPlayer, nearestDistance = otherPlayer, distance
+                            end
+                        end
+                    end
+                end
+            end
+            DojoState.blueFruitPickupPlayer = nearestPlayer
+            DojoNotifyOnce("blue-fruit-picked", "Faixa Azul", "Fruta recebida. Agora devolva uma fruta ao mesmo jogador.", 15)
+        end
+    end)
+
+    container.ChildRemoved:Connect(function(item)
+        if DojoState.questName ~= "Saikeirei" or not DojoIsFruitTool(item) then return end
+        if not (DojoState.blueFruitSeenTools and DojoState.blueFruitSeenTools[item]) then return end
+        if not DojoState.blueFruitPicked or DojoState.blueFruitReturnCandidate then return end
+        local checks = DojoState.blueFruitReturnChecking or {}
+        DojoState.blueFruitReturnChecking = checks
+        if checks[item] then return end
+        checks[item] = true
+        local sequenceId = DojoState.blueFruitSequenceId
+
+        local function checkDrop(attempt)
+            if DojoState.blueFruitSequenceId ~= sequenceId
+                or DojoState.questName ~= "Saikeirei"
+                or DojoState.blueFruitReturnCandidate then
+                checks[item] = nil
+                return
+            end
+            if DojoIsPlayerHoldingFruitTool(item) then
+                checks[item] = nil
+                return
+            end
+            if DojoFindDroppedBlueFruit(item) then
+                checks[item] = nil
+                DojoMarkBlueMissionCompleted()
+            elseif attempt < 20 then
+                task.delay(0.5, function() checkDrop(attempt + 1) end)
+            else
+                checks[item] = nil
+            end
+        end
+        task.delay(0.25, function() checkDrop(1) end)
+    end)
+end
+
+local function DojoStartBlueFruitWatcher()
+    if not DojoState.blueFruitWatcherInitialized then
+        DojoResetBlueFruitSequence()
+        DojoState.blueFruitWatcherInitialized = true
+    end
+    DojoWatchBlueFruitContainer(plr:FindFirstChild("Backpack"))
+    DojoWatchBlueFruitContainer(plr.Character)
+
+    if not DojoBlueFruitCharacterWatcherConnected then
+        DojoBlueFruitCharacterWatcherConnected = true
+        plr.CharacterAdded:Connect(function(character)
+            task.wait(0.6)
+            if DojoState.questName == "Saikeirei" then
+                DojoWatchBlueFruitContainer(character)
+                DojoWatchBlueFruitContainer(plr:FindFirstChild("Backpack"))
+            end
+        end)
+    end
+end
+
+local function DojoPauseBlueBeltSwitch()
+    Settings["Auto Dojo Trainer"] = false
+    DojoState.blueToggleGuard = true
+    pcall(function() AutoDojoTrainer:SetValue(false) end)
+    DojoState.blueToggleGuard = false
+    pcall(module.Save)
+end
+
+DojoMarkBlueMissionCompleted = function()
+    if not DojoState.blueMissionStarted or DojoState.blueMissionCompleted then return false end
+
+    DojoState.blueMissionCompleted = true
+    DojoState.blueFruitReturnCandidate = true
+    DojoState.blueFruitReturnAt = tick()
+    DojoState.objectiveCompleted = true
+    DojoState.completedByKills = false
+    DojoState.atTrainerSince = nil
+    DojoState.activity = "missão da Faixa Azul concluída; aguardando reativação do Switch para resgatar."
+    DojoState.manualNotice = "missão concluída; reative Auto Pegar Faixas Contínuas para ir ao Dojo Trainer e resgatar a faixa."
+    Settings["Dojo Blue Mission Completed"] = true
+    DojoPauseBlueBeltSwitch()
+    DojoNotifyOnce("blue-mission-completed", "Faixa Azul", "Missão concluída! Reative o Switch para ir ao Dojo Trainer e resgatar a faixa.", 60)
+    DojoUpdateStatus()
+    return true
+end
+
+-- Se o script for recarregado com Saikeirei ainda ativa, mantém a etapa manual observada.
+if DojoState.blueMissionStarted then
+    DojoState.questName = "Saikeirei"
+    DojoState.activeIndex = 5
+    DojoQuestText = "Saikeirei"
+    DojoQuestClaimed = true
+    if not DojoState.blueMissionCompleted then
+        DojoStartBlueFruitWatcher()
+        -- Mesmo após recarregar o script, o Switch continua pausado enquanto Saikeirei não for concluída.
+        DojoPauseBlueBeltSwitch()
+    else
+        DojoState.blueFruitReturnCandidate = true
+        DojoState.objectiveCompleted = true
+    end
+end
+
+local function DojoRunOrangeBelt()
+    if Settings["Dojo Orange Trade Seen"] then
+        -- Trade concluída (detectada pela mensagem do jogo): vai resgatar a faixa.
+        DojoState.manualNotice = nil
+        DojoState.objectiveCompleted = true
+        DojoState.completedByKills = false
+        DojoState.atTrainerSince = nil
+        DojoNotifyOnce("orange-claiming", "Faixa Laranja", "Trade confirmada. Indo ao Dojo Trainer para pegar a faixa laranja.", 20)
+        return
+    end
+    DojoState.activity = "aguardando você concluir uma trade."
+    DojoState.manualNotice = "faça uma trade com outro jogador; o script detecta a mensagem 'Troca finalizada' sozinho."
+    DojoNotifyOnce("orange-trade", "Faixa Laranja", "Você precisa fazer uma TRADE com outro jogador. Quando o jogo mostrar 'Troca finalizada', o script detecta e vai pegar a faixa laranja sozinho.", 120)
+end
+
+local function DojoRunBlueBelt()
+    DojoStartBlueFruitWatcher()
+
+    if DojoState.blueFruitReturnCandidate then
+        DojoState.activity = "sequência de pegar e devolver fruta detectada; indo confirmar com o treinador."
+        DojoState.manualNotice = nil
+        DojoState.objectiveCompleted = true
+        DojoState.completedByKills = false
+        DojoState.atTrainerSince = nil
+        DojoNotifyOnce("blue-claiming", "Faixa Azul", "Sequência de fruta detectada. Indo ao Dojo Trainer para confirmar e resgatar a faixa azul.", 20)
+        return
+    end
+
+    if DojoState.blueFruitPicked then
+        DojoState.activity = "fruta recebida; aguardando a devolução ao mesmo jogador."
+        DojoState.manualNotice = "devolva uma fruta ao mesmo jogador que entregou a primeira."
+        DojoNotifyOnce("blue-return-fruit", "Faixa Azul", "Fruta recebida. Devolva uma fruta ao mesmo jogador.", 30)
+    else
+        DojoState.activity = "aguardando outro jogador derrubar uma fruta para você pegar."
+        DojoState.manualNotice = "outro jogador deve derrubar uma fruta; pegue-a e devolva uma fruta para ele."
+        DojoNotifyOnce("blue-fruit", "Faixa Azul", "A missão Saikeirei é manual: pegue uma fruta derrubada por outro jogador e devolva uma fruta a ele.", 30)
+    end
+end
+
+local function DojoRunPurpleBelt()
+    DojoState.manualNotice = nil
+    -- A rotina existente será executada pelo loop central module.LoadScript.
+    DojoSetManagedSetting("Auto Elite Hunter", true)
+end
+
+local function DojoRunRedBelt()
+    DojoState.manualNotice = "aguardando Terrorshark ou evento Rumbling Waters."
+    -- O loop central executa as automações de evento já existentes no script.
+    DojoSetManagedSetting("Auto Terror Shark", true)
+    DojoSetManagedSetting("Start Auto Sea Events", true)
+end
+
+local function DojoRunBlackBelt()
+    DojoState.manualNotice = "concluir a Ilha Pré-Histórica e coletar 3 Dinosaur Bones novos após aceitar a missão."
+    if DojoState.dinoBoneBaseline == nil then
+        DojoState.dinoBoneBaseline = module.CheckMaterial("Dinosaur Bone")
+    end
+    local currentBones = module.CheckMaterial("Dinosaur Bone")
+    if currentBones - (DojoState.dinoBoneBaseline or 0) >= 3 then
+        DojoRestoreManagedSettings()
+        DojoState.manualNotice = "3 Dinosaur Bones novos coletados; aguardando confirmação/resgate do treinador."
+        return
+    end
+    -- Reaproveita as automações da Ilha Pré-Histórica já registradas no loop central.
+    DojoSetManagedSetting("Auto Find Prehistoric Island", true)
+    DojoSetManagedSetting("Auto Prehistoric Island", true)
+    DojoSetManagedSetting("Auto Lava Golem", true)
+    DojoSetManagedSetting("Auto Collect Dino Bone", true)
+end
+
+local function DojoFinishCurrentBelt(index)
+    DojoSafeMove = nil
+    Settings["Dojo Orange Trade Seen"] = nil
+    Settings["Dojo Orange Trade Progress"] = nil
+    if index == 5 then
+        Settings["Dojo Blue Mission Started"] = nil
+        Settings["Dojo Blue Mission Completed"] = nil
+        DojoState.blueMissionStarted = false
+        DojoState.blueMissionCompleted = false
+        DojoState.blueMissionCompletionNotified = false
+    end
+    Settings["Dojo Active Quest"] = nil
+    pcall(module.Save)
+    local color = DojoBeltColors[index] or "desconhecida"
+    DojoNotifyOnce("belt-done-" .. tostring(index), "Dojo do Dragão", "Faixa " .. color .. " detectada como conquistada.", 60)
+    DojoRestoreManagedSettings()
+    DojoStopBoat()
+    DojoState.activeIndex = nil
+    DojoState.questName = nil
+    DojoState.manualNotice = nil
+    DojoState.activity = nil
+    DojoState.lastRequestAt = 0
+    DojoState.lastClaimAt = 0
+    DojoState.dinoBoneBaseline = nil
+    DojoState.blueFruitSequenceId = (DojoState.blueFruitSequenceId or 0) + 1
+    DojoState.blueFruitWatcherInitialized = false
+    DojoState.blueFruitSeenTools = nil
+    DojoState.blueWorldFruitBaseline = nil
+    DojoState.blueFruitPicked = false
+    DojoState.blueFruitPickupPosition = nil
+    DojoState.blueFruitPickupPlayer = nil
+    DojoState.blueFruitReturnCandidate = false
+    DojoState.blueFruitReturnChecking = nil
+    DojoState.objectiveCompleted = false
+    DojoState.whiteKills, DojoState.whiteTarget, DojoState.whiteClaimAt = 0, nil, nil
+    DojoState.completedByKills, DojoState.atTrainerSince = false, nil
+        DojoState.resetDone, DojoState.resetPending = false, false
+        DojoState.greenStart, DojoState.greenLostAt, DojoState.greenLeg = nil, nil, nil
+    if DojoState.setting ~= "Auto Dojo Trainer" then
+        DojoDisableActiveToggle()
+    end
+    DojoUpdateStatus()
+end
+
+local function DojoRestoreAdmittanceFromQuestGui()
+    if DojoState.questName then return true end
+    local questGui = plr.PlayerGui:FindFirstChild("Main")
+        and plr.PlayerGui.Main:FindFirstChild("Quest")
+    if not questGui or not questGui.Visible then return false end
+
+    local texts = {}
+    for _, object in ipairs(questGui:GetDescendants()) do
+        if (object:IsA("TextLabel") or object:IsA("TextButton")) and object.Visible then
+            local value = string.lower(tostring(object.Text or ""))
+            if value ~= "" then texts[#texts + 1] = value end
+        end
+    end
+    local questText = table.concat(texts, " | ")
+    local submergedTargets = {
+        "reef bandit", "coral pirate", "sea chanter", "ocean prophet",
+        "high disciple", "grand devotee", "bandido do recife", "pirata de coral",
+        "devoto supremo", "discípulo superior", "discipulo superior"
+    }
+    for _, targetName in ipairs(submergedTargets) do
+        if string.find(questText, targetName, 1, true) then
+            DojoState.questName = "Admittance"
+            DojoState.activeIndex = 1
+            DojoQuestText = "Admittance"
+            DojoQuestClaimed = true
+            Settings["Dojo Active Quest"] = "Admittance"
+            pcall(module.Save)
+            DojoState.activity = "missão Admittance restaurada pelo painel de missão já ativo."
+            DojoState.manualNotice = nil
+            DojoNotifyOnce("admittance-restored-ui", "Faixa Branca", "Detectei a missão já ativa no painel e restaurei o estado sem voltar à Hydra.", 30)
+            return true
+        end
+    end
+    return false
+end
+
+local function DojoGetQuestGui()
+    -- UI atual do jogo: HUDRoot.Root.HUD.CoreSafeArea.QuestWindow (o Main.Quest antigo não existe mais).
+    local node = plr.PlayerGui:FindFirstChild("HUDRoot")
+    for _, childName in ipairs({"Root", "HUD", "CoreSafeArea", "QuestWindow"}) do
+        node = node and node:FindFirstChild(childName)
+    end
+    if node then
+        local current = node
+        while current and current ~= plr.PlayerGui do
+            if current:IsA("GuiObject") and not current.Visible then node = nil break end
+            if current:IsA("ScreenGui") and not current.Enabled then node = nil break end
+            current = current.Parent
+        end
+        if node then return node end
+    end
+    local legacy = plr.PlayerGui:FindFirstChild("Main") and plr.PlayerGui.Main:FindFirstChild("Quest")
+    if legacy and legacy.Visible then return legacy end
+    return nil
+end
+
+local function DojoQuestObjectiveLooksComplete()
+if DojoState.questName == "Beyond the Horizon" then
+    return false
+end
+    local questGui = DojoGetQuestGui()
+    if not questGui then return false end
+    local combined = {}
+    for _, object in ipairs(questGui:GetDescendants()) do
+        if (object:IsA("TextLabel") or object:IsA("TextButton")) and object.Visible then
+            local value = string.lower(tostring(object.Text or ""))
+            if value ~= "" then combined[#combined + 1] = value end
+        end
+    end
+    local text = table.concat(combined, " ")
+    -- Confirma apenas indicadores explícitos de objetivo concluído.
+    -- Qualquer contador X/Y com X >= Y (ex.: 20/20, 8/8) conta como concluído.
+    for current, goal in string.gmatch(text, "(%d+)%s*/%s*(%d+)") do
+        local c, g = tonumber(current), tonumber(goal)
+        if c and g and g > 0 and g <= 1000 and c >= g then return true end
+    end
+    return string.find(text, "100%", 1, true) ~= nil
+        or string.find(text, "8/8", 1, true) ~= nil
+        or string.find(text, "8 / 8", 1, true) ~= nil
+        or string.find(text, "completed", 1, true) ~= nil
+        or string.find(text, "concluída", 1, true) ~= nil
+        or string.find(text, "concluida", 1, true) ~= nil
+end
+
+local function DojoReturnToTrainerToClaim(index)
+    local root = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+    local npcPosition = module.GetNPCs("Dojo Trainer")
+
+    -- Faixa Amarela: ao concluir os eventos no mar, dá respawn (uma vez) para nascer perto
+    -- do treinador em vez de voar sobre o oceano.
+    if DojoState.questName == "Water Warrior" or DojoState.questName == "Beyond the Horizon" then
+        local hum = plr.Character and plr.Character:FindFirstChildOfClass("Humanoid")
+        if DojoState.resetPending then
+            if not root or not hum or hum.Health <= 0 or tick() - (DojoState.resetAt or 0) < 4 then
+                DojoState.activity = "aguardando o respawn para ir ao Dojo Trainer."
+                DojoSetStatus("Faixa " .. tostring(DojoBeltColors[index]) .. ": missão concluída; aguardando respawn...")
+                return false
+            end
+            DojoState.resetPending = false
+            root = plr.Character:FindFirstChild("HumanoidRootPart")
+        elseif not DojoState.resetDone and root and hum and hum.Health > 0 then
+            local farFromTrainer = (not npcPosition) or module.GetDistance(npcPosition) > 1500
+            if farFromTrainer then
+                DojoState.resetDone = true
+                DojoState.resetPending = true
+                DojoState.resetAt = tick()
+                DojoStopBoat()
+                hum.Sit = false
+                DojoNotifyOnce("sea-reset", "Faixa " .. tostring(DojoBeltColors[index]), "Missão no mar concluída: dando respawn para chegar mais rápido ao Dojo Trainer.", 20)
+                DojoSetStatus("Faixa " .. tostring(DojoBeltColors[index]) .. ": missão concluída; dando respawn para ir ao Dojo Trainer...")
+                hum.Health = 0
+                return false
+            end
+        end
+        npcPosition = module.GetNPCs("Dojo Trainer")
+    end
+    if not npcPosition then
+        DojoState.activity = "objetivo concluído; aguardando o Dojo Trainer carregar para resgatar a faixa."
+        DojoSetStatus("Faixa " .. tostring(DojoBeltColors[index]) .. ": missão concluída; aguardando o Dojo Trainer para resgatar a faixa...")
+        return false
+    end
+    if not root or module.GetDistance(npcPosition) > 12 then
+        DojoState.atTrainerSince = nil
+        DojoState.activity = "retornando ao Dojo Trainer para resgatar a faixa."
+        DojoSetStatus("Faixa " .. tostring(DojoBeltColors[index]) .. ": objetivo concluído; voltando ao Dojo Trainer para resgatar a faixa...")
+        if module.GetDistance(npcPosition) > 180 then
+            DojoSafeFlyTo(npcPosition)
+        else
+            module.Tweento(npcPosition)
+        end
+        return false
+    end
+    DojoState.atTrainerSince = DojoState.atTrainerSince or tick()
+    if DojoState.questName == "Diplomacy" and tick() - DojoState.atTrainerSince > 15 then
+        -- O treinador não reconheceu a trade: pausa e pede para refazer/confirmar.
+        DojoState.objectiveCompleted = false
+        DojoState.atTrainerSince = nil
+        Settings["Dojo Orange Trade Seen"] = nil
+        Settings["Dojo Orange Trade Progress"] = nil
+        pcall(module.Save)
+        Notify("Faixa Laranja", "O Dojo Trainer ainda não reconheceu a trade. Faça a trade com outro jogador e ative 'Auto Pegar Faixas Contínuas' novamente.", 15)
+        DojoDisableActiveToggle()
+        return false
+    end
+    if DojoState.questName == "Saikeirei" and tick() - DojoState.atTrainerSince > 30 then
+        -- A sequência local só inicia a ida ao NPC; o servidor precisa validar Saikeirei.
+        -- Se a interface ainda confirma o objetivo, continua tentando reivindicar sem reiniciar a sequência.
+        if DojoGetNextBeltIndex() <= index then
+            if DojoQuestObjectiveLooksComplete() then
+                DojoState.atTrainerSince = tick()
+                DojoNotifyOnce("blue-claim-retry", "Faixa Azul", "O objetivo aparece concluído, mas a faixa ainda não entrou no inventário. Continuarei tentando confirmar com o Dojo Trainer.", 30)
+            else
+                DojoState.objectiveCompleted = false
+                DojoState.atTrainerSince = nil
+                DojoState.blueMissionCompleted = false
+                DojoState.blueFruitReturnCandidate = false
+                Settings["Dojo Blue Mission Completed"] = false
+                DojoResetBlueFruitSequence()
+                DojoState.activity = "o treinador ainda não confirmou a devolução; aguardando nova sequência."
+                DojoState.manualNotice = "repita a sequência: pegue uma fruta de outro jogador e devolva uma fruta para ele."
+                DojoPauseBlueBeltSwitch()
+                DojoNotifyOnce("blue-claim-not-confirmed", "Faixa Azul", "O treinador ainda não validou. O Switch foi pausado; repita a sequência de frutas.", 45)
+                return false
+            end
+        end
+    end
+    if DojoState.completedByKills and tick() - DojoState.atTrainerSince > 12 then
+        -- O treinador não liberou a faixa: a contagem de kills estava errada. Volta a farmar.
+        DojoState.objectiveCompleted = false
+        DojoState.completedByKills = false
+        DojoState.atTrainerSince = nil
+        DojoState.whiteClaimAt = (DojoState.whiteKills or 0) + 5
+        return false
+    end
+    local now = tick()
+    if now - (DojoState.lastClaimAt or 0) >= 2 then
+        DojoState.lastClaimAt = now
+        local response = DojoCall("ClaimQuest")
+        if DojoIsCooldown(response) then
+            DojoHandleCooldown(response)
+            return false
+        end
+    end
+    local nextIndex = DojoGetNextBeltIndex()
+    if nextIndex > index then
+        DojoFinishCurrentBelt(index)
+        return true
+    end
+    DojoState.activity = "no Dojo Trainer; aguardando resgate/atualização do servidor."
+    DojoSetStatus("Faixa " .. tostring(DojoBeltColors[index]) .. ": falando com o Dojo Trainer para reivindicar a recompensa...")
+    return false
+end
+
+local function DojoRunSelectedBelt(requestedIndex)
+    local index, setting = DojoSelectActiveBelt()
+    if not index then
+        if DojoState.activeIndex or DojoState.setting then
+            DojoRestoreManagedSettings()
+            DojoStopBoat()
+            DojoState.activeIndex = nil
+            DojoState.questName = nil
+            DojoState.manualNotice = nil
+            DojoState.setting = nil
+            DojoQuestClaimed = false
+            DojoQuestText = ""
+        end
+        return
+    end
+
+    local previousSetting = DojoState.setting
+    if previousSetting and previousSetting ~= setting then
+        DojoRestoreManagedSettings()
+        DojoStopBoat()
+        DojoState.activeIndex = nil
+        DojoState.questName = nil
+        DojoState.manualNotice = nil
+        DojoState.lastRequestAt = 0
+        DojoState.lastClaimAt = 0
+        DojoState.dinoBoneBaseline = nil
+        DojoQuestClaimed = false
+        DojoQuestText = ""
+    end
+    DojoState.setting = setting
+    if requestedIndex and setting ~= "Auto Dojo Trainer" then index = requestedIndex end
+
+    if not module.CheckSea(3) then
+        DojoNotifyOnce("dojo-sea", "Dojo do Dragão", "As faixas Draco só podem ser feitas no Sea 3.", 30)
+        DojoDisableActiveToggle()
+        return
+    end
+
+    local nextIndex, ownedCount = DojoGetNextBeltIndex()
+    local serverActiveIndex = DojoState.questName and DojoQuestNames[DojoState.questName] or nil
+    if serverActiveIndex then
+        index = serverActiveIndex
+    end
+    if nextIndex == 9 then
+        DojoState.activeIndex = nil
+        DojoState.questName = nil
+        DojoState.manualNotice = nil
+        DojoNotifyOnce("all-belts", "Dojo do Dragão", "As oito faixas já foram detectadas no inventário.", 60)
+        DojoRestoreManagedSettings()
+        DojoDisableActiveToggle()
+        DojoUpdateStatus()
+        return
+    end
+    if not serverActiveIndex and index ~= nextIndex then
+        DojoNotifyOnce("wrong-order-" .. tostring(index), "Ordem das Faixas", "A próxima faixa necessária é a " .. DojoBeltColors[nextIndex] .. ". Conquiste as anteriores primeiro.", 20)
+        DojoDisableActiveToggle()
+        return
+    end
+
+    local mastery = DojoGetDragonTalonMastery()
+    if mastery and mastery < 500 then
+        DojoNotifyOnce("dragon-talon-500", "Dojo do Dragão", "É necessário Dragon Talon com 500 de maestria ou mais para iniciar as missões.", 30)
+        DojoDisableActiveToggle()
+        return
+    elseif not mastery then
+        -- Não bloqueia por falha de leitura local; o Dojo Trainer confirma o requisito.
+        DojoNotifyOnce("dragon-talon-check", "Dojo do Dragão", "Não consegui ler a maestria localmente. Vou validar o requisito diretamente com o treinador.", 30)
+    end
+
+    if DojoState.activeIndex ~= index then
+        DojoSafeMove = nil
+        DojoRestoreManagedSettings()
+        DojoStopBoat()
+        DojoState.activeIndex = index
+        DojoState.questName = nil
+        DojoState.lastRequestAt = 0
+        DojoState.lastClaimAt = 0
+        DojoState.manualNotice = nil
+        DojoState.activity = nil
+        DojoState.dinoBoneBaseline = nil
+        DojoState.blueFruitSequenceId = (DojoState.blueFruitSequenceId or 0) + 1
+        DojoState.blueFruitWatcherInitialized = false
+        DojoState.blueFruitSeenTools = nil
+        DojoState.blueWorldFruitBaseline = nil
+        DojoState.blueFruitPicked = false
+        DojoState.blueFruitPickupPosition = nil
+        DojoState.blueFruitPickupPlayer = nil
+        DojoState.blueFruitReturnCandidate = false
+        DojoState.blueFruitReturnChecking = nil
+        DojoState.objectiveCompleted = false
+        DojoState.whiteKills, DojoState.whiteTarget, DojoState.whiteClaimAt = 0, nil, nil
+        DojoState.completedByKills, DojoState.atTrainerSince = false, nil
+        DojoState.resetDone, DojoState.resetPending = false, false
+        DojoState.greenStart, DojoState.greenLostAt, DojoState.greenLeg = nil, nil, nil
+        DojoState.cooldown = false
+        DojoState.cooldownText = "Nenhum cooldown confirmado nesta tentativa."
+    end
+
+    if not DojoState.questName then
+        local savedQuestName = tostring(Settings["Dojo Active Quest"] or "")
+        local savedQuestIndex = DojoQuestNames[savedQuestName]
+        if savedQuestIndex and savedQuestIndex == index then
+            DojoState.questName = savedQuestName
+            DojoState.activeIndex = savedQuestIndex
+            DojoQuestText = savedQuestName
+            DojoQuestClaimed = true
+            DojoState.activity = "missão ativa restaurada das configurações locais."
+        end
+    end
+
+    local playerRoot = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+    local alreadySubmerged = DojoIsAtSubmergedIsland(playerRoot)
+
+    -- Recupera Admittance pelo painel/servidor se o script foi reiniciado ou o toggle
+    -- foi desligado. Se o jogador já está na ilha submersa, nunca o manda para Hydra
+    -- apenas porque a variável local questName foi perdida.
+    if not DojoState.questName and index == 1 then
+        DojoRestoreAdmittanceFromQuestGui()
+        if not DojoState.questName and alreadySubmerged then
+            local probeNow = tick()
+            if probeNow - (DojoState.lastRecoverProbeAt or 0) >= 4 then
+                DojoState.lastRecoverProbeAt = probeNow
+                local probeResponse = DojoCall("RequestQuest")
+                if DojoIsCooldown(probeResponse) then
+                    DojoHandleCooldown(probeResponse)
+                    return
+                end
+                local restoredQuest = DojoFindQuestName(probeResponse)
+                if restoredQuest == "Admittance" then
+                    DojoState.questName = restoredQuest
+                    DojoState.activeIndex = 1
+                    DojoQuestText = restoredQuest
+                    DojoQuestClaimed = true
+                    Settings["Dojo Active Quest"] = restoredQuest
+                    pcall(module.Save)
+                    DojoState.activity = "missão Admittance confirmada novamente pelo treinador."
+                end
+            end
+        end
+    end
+
+    if not DojoState.questName and alreadySubmerged then
+        DojoState.activity = "já está na Submerged Island; tentando restaurar a missão Admittance sem sair da ilha."
+        DojoState.manualNotice = "não vou retornar à Hydra. Confirme que o painel de missão ainda mostra o objetivo da faixa branca."
+        DojoSetStatus("Faixa Branca: você já está na Submerged Island; recuperando a missão ativa sem viajar para Hydra...")
+        DojoUpdateStatus()
+        return
+    end
+
+    local npcPosition = module.GetNPCs("Dojo Trainer")
+    if not npcPosition then
+        DojoNotifyOnce("dojo-npc-missing", "Dojo do Dragão", "Não encontrei o Dojo Trainer carregado no mapa.", 20)
+        return
+    end
+    if module.GetDistance(npcPosition) > 12 and not DojoState.questName then
+        module.Tweento(npcPosition)
+        DojoSetStatus("Indo até o Dojo Trainer para solicitar a missão da Faixa " .. DojoBeltColors[index] .. "...")
+        return
+    end
+
+    local now = tick()
+    if not DojoState.questName and now - DojoState.lastRequestAt >= 3 then
+        DojoState.lastRequestAt = now
+        local response, ok = DojoCall("RequestQuest")
+        if DojoIsCooldown(response) then
+            DojoHandleCooldown(response)
+            return
+        end
+        local responseText = string.lower(table.concat(DojoCollectText(response), " "))
+        if string.find(responseText, "not yet one of us", 1, true)
+            or string.find(responseText, "proficient with the arts", 1, true) then
+            DojoNotifyOnce("dojo-requirement", "Dojo do Dragão", "O treinador informou que falta cumprir o requisito de Dragon Talon 500.", 30)
+            DojoDisableActiveToggle()
+            return
+        end
+        local questName = DojoFindQuestName(response)
+        if questName then
+            local questIndex = DojoQuestNames[questName]
+            DojoState.questName = questName
+            DojoState.activeIndex = questIndex
+            DojoQuestText = questName
+            DojoQuestClaimed = true
+            Settings["Dojo Active Quest"] = questName
+            pcall(module.Save)
+            index = questIndex
+            if questIndex ~= nextIndex then
+                DojoNotifyOnce("quest-sync-" .. questName, "Dojo do Dragão", "O treinador confirmou a missão ativa " .. questName .. "; sincronizei a automação com ela.", 30)
+            end
+            if questIndex == 8 and DojoState.dinoBoneBaseline == nil then
+                DojoState.dinoBoneBaseline = module.CheckMaterial("Dinosaur Bone")
+            end
+            if questIndex == 5 then
+                DojoState.blueMissionStarted = true
+                DojoState.blueMissionCompleted = false
+                DojoState.blueMissionCompletionNotified = false
+                DojoState.blueFruitReturnCandidate = false
+                DojoState.objectiveCompleted = false
+                Settings["Dojo Blue Mission Started"] = true
+                Settings["Dojo Blue Mission Completed"] = false
+                DojoStartBlueFruitWatcher()
+                DojoState.activity = "missão Saikeirei iniciada; aguardando a etapa manual de frutas."
+                DojoState.manualNotice = "outro jogador deve derrubar uma fruta; pegue-a e devolva uma fruta para ele."
+                DojoPauseBlueBeltSwitch()
+                DojoNotifyOnce("blue-mission-started", "Faixa Azul", "Missão iniciada. Conclua a etapa das frutas; o Switch ficará bloqueado até a conclusão.", 60)
+                DojoUpdateStatus()
+                return
+            end
+        elseif not ok then
+            DojoNotifyOnce("dojo-request-error", "Dojo do Dragão", "Não consegui consultar a missão no treinador. Vou tentar novamente.", 20)
+        end
+    end
+
+    if not DojoState.questName and index == 4 then
+        local t = string.lower(DojoReadVisibleText())
+        if string.find(t, "beyond the horizon", 1, true)
+            or string.find(t, "além do horizonte", 1, true)
+            or string.find(t, "alem do horizonte", 1, true) then
+            DojoState.questName = "Beyond the Horizon"
+            DojoState.activeIndex = 4
+            Settings["Dojo Active Quest"] = "Beyond the Horizon"
+            pcall(module.Save)
+        end
+    end
+
+    if not DojoState.questName then
+        DojoSetStatus("Solicitando a missão para a Faixa " .. DojoBeltColors[index] .. "...")
+        return
+    end
+
+    -- Quando o objetivo local mostra conclusão explícita, voltar ao treinador para reivindicar.
+    -- Não limpar o estado nem desligar a opção antes de a faixa aparecer no inventário.
+    local objectiveComplete = DojoQuestObjectiveLooksComplete()
+    -- Saikeirei também possui um detector local de retirada + devolução de fruta.
+    -- O ClaimQuest e a faixa no inventário continuam sendo a confirmação definitiva.
+    if DojoState.questName == "Saikeirei" and DojoState.blueFruitReturnCandidate then
+        objectiveComplete = true
+    end
+    if objectiveComplete then
+        DojoState.objectiveCompleted = true
+        DojoState.completedByKills = false
+    elseif (DojoState.questName == "Admittance" or DojoState.questName == "Water Warrior")
+        and not DojoState.objectiveCompleted
+        and (DojoState.whiteKills or 0) >= (DojoState.whiteClaimAt or (DojoState.questName == "Admittance" and 20 or 5)) then
+        -- Reserva: kills suficientes e o painel não confirmou; tenta resgatar no treinador.
+        DojoState.objectiveCompleted = true
+        DojoState.completedByKills = true
+    end
+    if DojoState.objectiveCompleted then
+        DojoReturnToTrainerToClaim(index)
+        DojoUpdateStatus()
+        return
+    end
+
+    -- ClaimQuest é consultado com intervalo para atualizar/resgatar a missão sem spam no RemoteFunction.
+    if now - DojoState.lastClaimAt >= 2.5 then
+        DojoState.lastClaimAt = now
+        local claimResponse = DojoCall("ClaimQuest")
+        if DojoIsCooldown(claimResponse) then
+            DojoHandleCooldown(claimResponse)
+            return
+        end
+    end
+
+    local updatedNextIndex = DojoGetNextBeltIndex()
+    if updatedNextIndex > index then
+        DojoFinishCurrentBelt(index)
+        return
+    end
+
+    if DojoState.questName == "Admittance" then
+        DojoRunWhiteBelt()
+    elseif DojoState.questName == "Water Warrior" then
+        DojoRunYellowBelt()
+    elseif DojoState.questName == "Diplomacy" then
+        DojoRunOrangeBelt()
+    elseif DojoState.questName == "Beyond the Horizon" then
+        DojoRunGreenBelt()
+    elseif DojoState.questName == "Saikeirei" then
+        DojoRunBlueBelt()
+    elseif DojoState.questName == "Hanto" then
+        DojoRunPurpleBelt()
+    elseif DojoState.questName == "Teitoku" then
+        DojoRunRedBelt()
+    elseif DojoState.questName == "Ryu to Ittai" then
+        DojoRunBlackBelt()
+    else
+        DojoState.manualNotice = "missão reconhecida pelo servidor, aguardando confirmação do objetivo."
+    end
+    DojoUpdateStatus()
+end
+
+module.Dojo.RunController = function()
+    local index = DojoSelectActiveBelt()
+    if not index then return end
+    DojoRunSelectedBelt(index)
+end
+
+-- Monitora a conclusão da Saikeirei mesmo com o Switch desligado.
+task.spawn(function()
+    while task.wait(1) do
+        if DojoState.blueMissionStarted and not DojoState.blueMissionCompleted
+            and DojoState.questName == "Saikeirei" then
+            local completed = DojoState.blueFruitReturnCandidate == true
+            if not completed then
+                local ok, result = pcall(DojoQuestObjectiveLooksComplete)
+                completed = ok and result == true
+            end
+            if completed then
+                pcall(DojoMarkBlueMissionCompleted)
+            end
+        end
+    end
+end)
+
+-- Atualiza o painel independentemente de uma faixa estar ligada.
+task.spawn(function()
+    while task.wait(2) do
+        pcall(DojoUpdateStatus)
+    end
+end)
+end -- Escopo isolado do controlador do Dojo.
+
+-- ===== BERRIES (detecta berries reais, coleta e confere; versão HOP independente) =====
+do
+    local CollectionService = game:GetService("CollectionService")
+    local BerryState = {bad = {}, tries = {}, startedAt = os.clock(), noneSince = nil, notes = {}, total = 0}
+
+    local function berryNote(key, text, gap)
+        local now = os.clock()
+        if not BerryState.notes[key] or now - BerryState.notes[key] >= (gap or 20) then
+            BerryState.notes[key] = now
+            Notify("Berries", text, 5)
+        end
+    end
+
+    local function berryPos(inst)
+        local ok, pos = pcall(function()
+            if inst:IsA("BasePart") then return inst.Position end
+            if inst:IsA("Model") then return inst:GetPivot().Position end
+            local parent = inst.Parent
+            if parent and parent:IsA("BasePart") then return parent.Position end
+            if parent and parent:IsA("Model") then return parent:GetPivot().Position end
+        end)
+        return ok and pos or nil
+    end
+
+    -- Só conta arbustos que realmente têm uma Berry spawnada (atributo com o nome da berry).
+    local function scanBerries()
+        local found, now = {}, os.clock()
+        for _, bush in ipairs(CollectionService:GetTagged("BerryBush")) do
+            if bush.Parent then
+                for _, value in pairs(bush:GetAttributes()) do
+                    if type(value) == "string" and table.find(module.Berries, value) then
+                        local pos = berryPos(bush)
+                        local badUntil = BerryState.bad[bush]
+                        if pos and not (badUntil and now < badUntil) then
+                            found[#found + 1] = {bush = bush, name = value, pos = pos, dist = module.GetDistance(pos)}
+                        end
+                        break
+                    end
+                end
+            end
+        end
+        table.sort(found, function(a, b) return a.dist < b.dist end)
+        return found
+    end
+
+    local function bushStillHasBerry(bush, name)
+        if not bush or not bush.Parent then return false end
+        for _, value in pairs(bush:GetAttributes()) do
+            if value == name then return true end
+        end
+        return false
+    end
+
+    local function findPrompt(bush)
+        if bush:IsA("ProximityPrompt") then return bush end
+        for _, d in ipairs(bush:GetDescendants()) do
+            if d:IsA("ProximityPrompt") then return d end
+        end
+        local parent = bush.Parent
+        if parent and parent:IsA("Model") then
+            for _, d in ipairs(parent:GetDescendants()) do
+                if d:IsA("ProximityPrompt") then return d end
+            end
+        end
+        return nil
+    end
+
+    module.BerryStep = function(allowHop)
+        local list = scanBerries()
+        if #list == 0 then
+            BerryState.noneSince = BerryState.noneSince or os.clock()
+            if allowHop and os.clock() - BerryState.noneSince >= 6 and os.clock() - BerryState.startedAt >= 10 then
+                berryNote("hop", "Nenhuma Berry neste servidor. Trocando de servidor...", 25)
+                module.HopServers()
+            end
+            task.wait(0.5)
+            return
+        end
+        BerryState.noneSince = nil
+
+        local target = list[1]
+        local root = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+        local hum = plr.Character and plr.Character:FindFirstChildOfClass("Humanoid")
+        if not root or not hum or hum.Health <= 0 then return end
+        if hum.Sit then hum.Sit = false end
+
+        local prompt = findPrompt(target.bush)
+        local promptPos = prompt and prompt.Parent and berryPos(prompt.Parent) or target.pos
+        local reach = math.min(prompt and prompt.MaxActivationDistance or 10, 10)
+
+        if (root.Position - promptPos).Magnitude > math.max(reach - 3, 4) then
+            berryNote("go", "Indo coletar " .. target.name .. ".", 15)
+            module.Tweento(CFrame.new(promptPos + Vector3.new(0, 2.5, 0)))
+            return
+        end
+
+        -- Perto o bastante: interage e confere se a berry foi realmente coletada.
+        local before = module.CheckMaterial(target.name)
+        local tries = (BerryState.tries[target.bush] or 0) + 1
+        BerryState.tries[target.bush] = tries
+
+        if prompt then
+            pcall(function() prompt.HoldDuration = 0 end)
+            if type(fireproximityprompt) == "function" then
+                pcall(function() fireproximityprompt(prompt) end)
+            end
+        end
+        local clicker = target.bush:FindFirstChildWhichIsA("ClickDetector", true)
+        if clicker and type(fireclickdetector) == "function" then
+            pcall(function() fireclickdetector(clicker) end)
+        end
+        if not prompt and not clicker then
+            pcall(function()
+                VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+                task.wait(0.08)
+                VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+            end)
+        end
+        task.wait(0.4)
+
+        if not bushStillHasBerry(target.bush, target.name) or module.CheckMaterial(target.name) > before then
+            BerryState.total = BerryState.total + 1
+            BerryState.tries[target.bush] = 0
+            Notify("Berries", "Coletou " .. target.name .. " (" .. tostring(BerryState.total) .. " nesta sessão).", 4)
+        elseif tries >= 8 then
+            -- Não conseguiu coletar (outro jogador pegou ou a interação mudou): ignora por 90s.
+            BerryState.bad[target.bush] = os.clock() + 90
+            BerryState.tries[target.bush] = 0
+            berryNote("fail", "Não consegui coletar " .. target.name .. "; tentando outro arbusto.", 20)
+        end
+    end
+end
+
 module.AllFuncs = {
     ["Kill Aura"] = {function()
         for r,v in pairs(workspace.Enemies:GetChildren()) do
@@ -4864,10 +7778,6 @@ local searchPoint = CFrame.new(searchPosition)
             EliteHunterLastTargetName = currentTarget.Name
             EliteHunterLastTargetPos = currentTarget.HumanoidRootPart.Position
 EliteHunterTargetLostAt = 0
-if currentTarget.Parent ~= WS.Enemies and tick() - (EliteHunterDbgAt or 0) > 5 then
-    EliteHunterDbgAt = tick()
-    Notify("Elite Hunter", "Alvo ainda não carregou no mapa (" .. tostring(currentTarget.Parent) .. ")", 4)
-end
             if not eliteQuestIsActive(currentTarget.Name) then
     if EliteHunterQuestLostAt == 0 then EliteHunterQuestLostAt = tick() end
     if tick() - EliteHunterQuestLostAt >= 20 then
@@ -4982,21 +7892,11 @@ end
         end
     end,Sea2},
     ["Auto Collect Berries"] = {function()
-        if module.CheckBerries()[1] then
-            nerd = module.CheckBerries()[1]
-            if nerd:FindFirstChildOfClass("Model") then
-                if module.GetDistance(nerd:FindFirstChildOfClass("Model"):GetPivot().Position) <= 15 then
-                    fireproximityprompt(nerd:FindFirstChildOfClass("Model").ProximityPrompt)
-                end
-                module.Tweento(nerd:FindFirstChildOfClass("Model"):GetPivot())
-            else
-                module.Tweento(nerd.Parent:GetPivot())
-            end
-        else
-            if Settings["Auto Collect Berries Hop"] then
-                module.HopServers()
-            end
-        end
+        if Settings["Auto Collect Berries Hop"] then return end
+        module.BerryStep(false)
+    end, true},
+    ["Auto Collect Berries Hop"] = {function()
+        module.BerryStep(true)
     end, true},
     ["Start Auto Sea Events"] = {function()
         if Settings["Auto Sea Beast"] and module.CheckSeaBeast() or (Settings["Auto Ghost Ship"] or Settings["Auto Pirates Ship"]) and module.GetShipEnemies() or Settings["Auto Shark and Fish Crew Member"] and module.VerifyEnemies({"Shark","Fish Crew Member"},nil,2000) or Settings["Auto Terror Shark"] and module.VerifyEnemies("Terrorshark",nil,2000) or Settings["Auto Piranha"] and module.VerifyEnemies("Piranha",nil,2000) then
@@ -6319,99 +9219,8 @@ end, true},
         end,true
     },
     ["Auto Dojo Trainer"] = {function()
-        if not DojoQuestClaimed then
-            local Pos = module.GetNPCs("Dojo Trainer")
-            if Pos and module.GetDistance(Pos) <= 10 then
-                local Progress = Net:WaitForChild("RF/InteractDragonQuest"):InvokeServer({NPC = "Dojo Trainer",Command = "RequestQuest"})
-                if typeof(Progress) == "table" then
-                    if Progress["Quest"] then
-                        for r,v in next, Progress["Quest"] do
-                            DojoQuestText = Progress["Quest"]["QuestName"]
-                            DojoQuestClaimed = true
-                        end
-                    else
-                        print("[hoang beo] not claimed quest")
-                    end
-                end
-            else
-                if Pos then module.Tweento(Pos) end
-            end
-        else
-            if DojoQuestText ~= "" then
-                Net:WaitForChild("RF/InteractDragonQuest"):InvokeServer({NPC = "Dojo Trainer",Command = "ClaimQuest"})                
-                if DojoQuestText == "Admittance" then
-                    local QuestPoint = module.GetQuestPoint()
-                    local Mob1, Mob2, Mob3 = module.GetDataQuest(), module.GetDoubleQuest()["NameQuest"], module.GetDoubleQuest()["ID"]
-                    if not plr.PlayerGui.Main.Quest.Visible then
-                        if module.GetDistance(QuestPoint.Position) > 10 then
-                            module.Tweento(QuestPoint)
-                        else
-                            module.FireRemotes("StartQuest", Mob2, Mob3)
-                        end
-                    else
-                        local v = module.VerifyEnemies(Mob1)
-                        if not v then
-                            for _,v in next, WS.ZinnerStorage.MobSpawning:GetChildren() do
-                                if v.Name == Mob1 and not module.VerifyEnemies(Mob1) and Settings["Auto Dojo Trainer"] then
-                                    repeat task.wait()
-                                        module.Tweento(v.CFrame)
-                                        task.wait(1)
-                                    until module.VerifyEnemies(Mob1) or not Settings["Auto Dojo Trainer"] or module.GetDistance(v.Position) <= 10
-                                end
-                            end
-                        else
-                            repeat task.wait()
-                                module.EnableBuso()
-                                module.EquipWeapon()
-                                module.BringEnemies(v)
-                                module.Tweento(v.HumanoidRootPart.CFrame * CFrame.new(0, 30, 0))
-                            until not module.IsAlive(v) or not plr.PlayerGui.Main.Quest.Visible or not Settings["Auto Dojo Trainer"]
-                        end
-                    end
-                elseif DojoQuestText == "Water Warrior" then
-                    if module.VerifyEnemies({"Shark","Piranha","Terrorshark","Fish Crew Member"}, nil, 2000) then
-                        plr.Character.Humanoid.Sit = false
-                        local v = module.VerifyEnemies({"Shark","Piranha","Terrorshark","Fish Crew Member"}, nil, 2000)
-                        if v and module.IsAlive(v) then
-                            repeat task.wait()
-                                module.EnableBuso()
-                                module.EquipWeapon()
-                                module.BringEnemies(v)
-                                module.Tweento(v.HumanoidRootPart.CFrame * CFrame.new(0, 30, 0))
-                            until not module.IsAlive(v) or not Settings["Auto Dojo Trainer"] or not DojoQuestClaimed
-                        end
-                    else
-                        if not module.GetLocalBoat() then
-                            if module.GetDistance(CFrame.new(-16214.6767578125, 9.09604263305664, 406.43853759765625).Position) > 50 then
-                                module.Tweento(CFrame.new(-16214.6767578125, 9.09604263305664, 406.43853759765625))
-                            else
-                                wait(.3)
-                                module.FireRemotes("BuyBoat", "Guardian")
-                            end
-                        else
-                            Boats = module.GetLocalBoat()
-                            if plr.Character.Humanoid.Sit == false then
-                                module.Tweento(Boats.VehicleSeat.CFrame*CFrame.new(0,2,0))
-                                module.NoClipBoat(false)
-                            else
-                                repeat wait()
-                                    module.NoClipBoat(true)
-                                    if not plr.Character.PrimaryPart:FindFirstChild("GAY") then
-                                        local GAY = Instance.new("BodyVelocity", plr.Character.PrimaryPart)
-                                        GAY.Name = "GAY"
-                                        GAY.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-                                        GAY.Velocity = LeviathanHuntPos * module.BoatSpeed(260)
-                                    end
-                                    Boats.VehicleSeat.CFrame = CFrame.new(Boats.VehicleSeat.CFrame.X, 24, Boats.VehicleSeat.CFrame.Z)
-                                until not Settings["Auto Dojo Trainer"] or plr.Character.Humanoid.Sit ~= true or module.VerifyEnemies({"Shark","Piranha","Terrorshark","Fish Crew Member"}, nil, 2000)
-                                plr.Character.HumanoidRootPart:FindFirstChild("GAY"):Destroy()
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end, Sea3}
+        module.Dojo.RunController()
+    end, Sea3},
 }
 
 task.spawn(function()
@@ -6798,6 +9607,7 @@ end)()
             if not win then win = {t = now, hp = hum.Health} end
 
             hum.Sit = false
+            module.LastMoveAt = os.clock()
             targetaim = root.CFrame
             aim = true
             local waterY = WaterY()
@@ -7142,40 +9952,69 @@ end)()
 
     -- Lê somente campos/trechos explicitamente relacionados a cooldown/tempo.
     -- Não interpreta números soltos como segundos para evitar contagens falsas.
+    local TIME_WORDS = {"cooldown", "wait", "remain", "again", "left", "come back", "volte", "restante",
+        "aguard", "faltam", "falta", "espera", "next", "ready", "available"}
+    local function hasAny(text, list)
+        for _, w in ipairs(list) do
+            if text:find(w, 1, true) then return true end
+        end
+        return false
+    end
+
+    -- Lê "1h 05m", "17 minutes", "17 minutos", "00:17:00", "17:00"...
+    local function parseTimeText(value)
+        if type(value) ~= "string" then return nil end
+        local s = value:lower()
+        local h, m, sec = s:match("(%d+):(%d+):(%d+)")
+        if h then return tonumber(h) * 3600 + tonumber(m) * 60 + tonumber(sec) end
+        local mm, ss = s:match("(%d+):(%d%d)")
+        if mm then return tonumber(mm) * 60 + tonumber(ss) end
+        local hours = tonumber(s:match("(%d+)%s*h")) or 0
+        local minutes = tonumber(s:match("(%d+)%s*m")) or 0
+        local seconds = tonumber(s:match("(%d+)%s*s")) or 0
+        local total = hours * 3600 + minutes * 60 + seconds
+        if total > 0 and total <= 86400 then return total end
+        return nil
+    end
+
+    local function dump(v, depth)
+        depth = depth or 0
+        if type(v) == "table" then
+            if depth >= 3 then return "{...}" end
+            local parts = {}
+            for k, c in pairs(v) do
+                parts[#parts + 1] = tostring(k) .. "=" .. dump(c, depth + 1)
+                if #parts >= 12 then parts[#parts + 1] = "..." break end
+            end
+            return "{" .. table.concat(parts, ", ") .. "}"
+        end
+        return tostring(v)
+    end
+
+    -- Resposta do servidor: campos de tempo (segundos, milissegundos ou horário absoluto) ou texto.
     local function parseRemaining(values)
         local found
-        local function parseText(value)
-            if type(value) ~= "string" then return nil end
-            local s = value:lower()
-            local h, m, sec = s:match("(%d+):(%d+):(%d+)")
-            if h and m and sec then
-                return tonumber(h) * 3600 + tonumber(m) * 60 + tonumber(sec)
-            end
-            local hours = tonumber(s:match("(%d+)%s*hours?")) or tonumber(s:match("(%d+)%s*hrs?")) or 0
-            local minutes = tonumber(s:match("(%d+)%s*minutes?")) or tonumber(s:match("(%d+)%s*mins?")) or 0
-            local seconds = tonumber(s:match("(%d+)%s*seconds?")) or tonumber(s:match("(%d+)%s*secs?")) or 0
-            if hours + minutes + seconds > 0 and (s:find("cooldown", 1, true) or s:find("wait", 1, true)
-                or s:find("remain", 1, true) or s:find("again", 1, true) or s:find("left", 1, true)) then
-                return hours * 3600 + minutes * 60 + seconds
-            end
+        local timeKeys = {"cooldown", "remaining", "timeleft", "waittime", "retryafter", "nextroll",
+            "nextpurchase", "nextavailable", "availableat", "readyat", "expire", "until", "timer"}
+        local function asSeconds(n)
+            if n > 1e12 then n = n / 1000 - os.time()
+            elseif n > 1e9 then n = n - os.time() end
+            n = math.floor(n)
+            if n > 0 and n <= 86400 then return n end
             return nil
         end
-
         local function walk(value, depth)
             if found or depth > 4 then return end
             if type(value) == "string" then
-                found = parseText(value)
+                if hasAny(value:lower(), TIME_WORDS) then found = parseTimeText(value) end
             elseif type(value) == "table" then
                 for key, child in pairs(value) do
-                    local k = tostring(key):lower():gsub("[^%w]", "")
-                    local isTimeKey = k:find("cooldown", 1, true) or k:find("remaining", 1, true)
-                        or k:find("timeleft", 1, true) or k:find("waittime", 1, true)
-                        or k:find("retryafter", 1, true) or k:find("nextroll", 1, true)
-                    if isTimeKey then
-                        if type(child) == "number" and child >= 0 and child <= Cfg.CooldownSeconds then
-                            found = math.floor(child)
+                    local k = (tostring(key):lower():gsub("[^%w]", ""))
+                    if hasAny(k, timeKeys) then
+                        if type(child) == "number" then
+                            found = asSeconds(child)
                         elseif type(child) == "string" then
-                            found = parseText(child)
+                            found = parseTimeText(child)
                         end
                     end
                     if not found then walk(child, depth + 1) end
@@ -7183,36 +10022,37 @@ end)()
                 end
             end
         end
-
-        local cooldownMentioned = false
-        local numericCandidates = {}
-        local function scanNumbers(value, depth)
-            if depth > 4 then return end
-            if type(value) == "number" and value > 0 and value <= Cfg.CooldownSeconds then
-                numericCandidates[#numericCandidates + 1] = math.floor(value)
-            elseif type(value) == "string" then
-                local lower = value:lower()
-                if lower:find("cooldown", 1, true) or lower:find("wait", 1, true)
-                    or lower:find("come back", 1, true) or lower:find("not ready", 1, true)
-                    or lower:find("try again", 1, true) then
-                    cooldownMentioned = true
-                end
-            elseif type(value) == "table" then
-                for _, child in pairs(value) do scanNumbers(child, depth + 1) end
-            end
-        end
-
         for _, value in ipairs(values) do
             walk(value, 0)
-            scanNumbers(value, 0)
             if found then break end
         end
-        if found then return found end
-        -- Algumas respostas retornam o texto de cooldown e os segundos em campos separados.
-        if cooldownMentioned and #numericCandidates == 1 then
-            return numericCandidates[1]
-        end
-        return nil
+        return found
+    end
+
+    -- Reserva: lê o aviso/diálogo do próprio jogo ("... fruta ... volte em 17 minutos").
+    local function readCooldownFromUI()
+        local best
+        pcall(function()
+            for _, object in ipairs(plr.PlayerGui:GetDescendants()) do
+                if (object:IsA("TextLabel") or object:IsA("TextButton")) and object.Text ~= "" then
+                    local visible, cur = true, object
+                    while cur and cur ~= plr.PlayerGui do
+                        if cur:IsA("GuiObject") and not cur.Visible then visible = false break end
+                        cur = cur.Parent
+                    end
+                    if visible then
+                        local lower = object.Text:lower()
+                        if not lower:find("girar outra fruta", 1, true) and not lower:find("giro confirmado", 1, true)
+                            and hasAny(lower, TIME_WORDS)
+                            and hasAny(lower, {"fruit", "fruta", "zioles", "gacha", "random", "spin", "roll", "girar"}) then
+                            local secs = parseTimeText(lower)
+                            if secs then best = secs return end
+                        end
+                    end
+                end
+            end
+        end)
+        return best
     end
 
     local function responseSaysCooldown(values)
@@ -7240,30 +10080,29 @@ end)()
         return false
     end
 
+    -- Sucesso só quando o servidor marca explicitamente Success/Purchased/Accepted = true.
+    -- Antes, qualquer "true" dentro da resposta era tratado como giro confirmado (falso positivo).
     local function responseSaysSuccess(values)
         local function walk(value, depth)
-            if depth > 4 then return false end
-            if value == true then return true end
-            if type(value) == "table" then
-                for key, child in pairs(value) do
-                    local k = tostring(key):lower()
-                    if (k:find("success", 1, true) or k:find("purchased", 1, true)
-                        or k:find("accepted", 1, true)) and child == true then
-                        return true
-                    end
-                    if walk(child, depth + 1) then return true end
-                end
-            elseif type(value) == "string" then
-                local s = value:lower()
-                if s:find("purchase successful", 1, true) or s:find("fruit received", 1, true)
-                    or s:find("successfully purchased", 1, true) then
+            if depth > 4 or type(value) ~= "table" then return false end
+            for key, child in pairs(value) do
+                local k = tostring(key):lower()
+                if (k == "success" or k == "purchased" or k == "accepted") and child == true then
                     return true
                 end
+                if walk(child, depth + 1) then return true end
             end
             return false
         end
         for _, value in ipairs(values) do
-            if walk(value, 0) then return true end
+            if type(value) == "string" then
+                local s = value:lower()
+                if s:find("purchase successful", 1, true) or s:find("successfully purchased", 1, true) then
+                    return true
+                end
+            elseif walk(value, 0) then
+                return true
+            end
         end
         return false
     end
@@ -7330,35 +10169,32 @@ end)()
                     fruitReceived = true
                     break
                 end
-            until tick() - started >= 4
+            until tick() - started >= 3
 
-            local secondsLeft = parseRemaining(response)
-            local cooldownReply = responseSaysCooldown(response)
-            local successReply = responseSaysSuccess(response)
-
-            if fruitReceived or successReply then
+            if fruitReceived then
                 setCooldown(Cfg.CooldownSeconds)
-                say("Giro confirmado. Próxima fruta em 2h.")
+                say("Giro confirmado: fruta recebida. Próximo giro em 2h.")
                 return
             end
 
+            -- Sem fruta nova: o servidor provavelmente recusou. Usa o tempo REAL (resposta ou aviso do jogo).
+            local secondsLeft = parseRemaining(response) or readCooldownFromUI()
             if secondsLeft and secondsLeft > 0 then
                 setCooldown(secondsLeft)
                 showCooldown(secondsLeft, true)
                 return
             end
 
-            if cooldownReply then
-                say("O servidor confirmou o cooldown, mas não informou o tempo restante. Não vou inventar uma contagem.")
+            local raw = dump(response)
+            if responseSaysSuccess(response) and not responseSaysCooldown(response) then
+                setCooldown(Cfg.CooldownSeconds)
+                say("O servidor aceitou o giro. Próximo giro em até 2h.")
                 return
             end
 
-            local resultText = (#response > 0) and tostring(response[1]) or "nil"
-            if Cfg.Debug then
-                say("O servidor respondeu " .. resultText .. " sem confirmar compra nem fornecer cooldown. Zioles não será procurado no Workspace.")
-            else
-                say("Não foi possível confirmar o giro nem ler o cooldown do servidor.")
-            end
+            -- Não reconhecida: NÃO assume cooldown. Mostra a resposta crua para calibrar.
+            if #raw > 180 then raw = raw:sub(1, 180) .. "..." end
+            say("Resposta do servidor não reconhecida (nenhum cooldown foi assumido): " .. raw)
         end)
 
         busy = false
@@ -7484,7 +10320,9 @@ end)()
                     end
 
                     -- 2) Função existe, mas o personagem ficou parado sem agir
-                    if hasFunc and seaAllowed and curPos and state.lastPos then
+                    local waitsOnPurpose = funcName == "Auto Castle Raid"
+                        or funcName == "Auto Dojo Trainer"
+                    if hasFunc and seaAllowed and curPos and state.lastPos and not waitsOnPurpose then
                         local moved = (curPos - state.lastPos).Magnitude
                         if moved > Cfg.MoveThreshold then
                             state.lastMovedAt = now
@@ -7935,12 +10773,26 @@ end, true}
         return best
     end
 
+    -- Ponto de espera dentro do Castelo no Mar (mesmo ponto usado pela raid do CDK).
+    local CASTLE_WAIT = CFrame.new(-5546.51708984375, 313.8009948730469, -2966.331787109375)
+
     module.AllFuncs["Auto Castle Raid"] = {function()
         local enemy = getCastleRaidEnemy()
         if not enemy then
-            if os.clock() - lastCastleMsg >= 8 then
-                lastCastleMsg = os.clock()
-                notifyMsg("Invasão do Castelo", "Não há raid pirata acontecendo no Castelo no Mar no momento.", 4)
+            -- Sem raid: vai ao Castelo e fica esperando, para chegar antes dos outros jogadores.
+            local root = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+            if root and (root.Position - CASTLE_WAIT.Position).Magnitude > 60 then
+                if os.clock() - lastCastleMsg >= 20 then
+                    lastCastleMsg = os.clock()
+                    notifyMsg("Invasão do Castelo", "Indo ao Castelo no Mar para esperar a raid pirata.", 4)
+                end
+                module.Tweento(CASTLE_WAIT * CFrame.new(0, 4, 0))
+            else
+                if os.clock() - lastCastleMsg >= 90 then
+                    lastCastleMsg = os.clock()
+                    notifyMsg("Invasão do Castelo", "Aguardando a raid pirata no Castelo no Mar.", 4)
+                end
+                task.wait(0.3)
             end
             return
         end
@@ -8253,129 +11105,346 @@ end)()
 end)()
 -- ===== FIM DO MAKO HUB FIX =====
 
-LoadedHub = true
-module.LoadScript()
+-- ===== CAÇAR BOUNTY (PVP ATIVO) v2 =====
+;(function()
+    local HUNT_TIMEOUT = 40
+    local NO_DAMAGE_LIMIT = 6
+    local BLACKLIST_TIME = 180
+    local CLICKS_PER_FRAME = 3
+    local FLEE_BELOW, FLEE_RECOVER = 0.4, 0.8
 
+    local blacklist, lastNote, lastPvpTry, noTargetSince = {}, {}, 0, nil
+    local safeParts, safeScanAt, learned = {}, 0, {}
+    local selfSafeCache, selfSafeAt = false, 0
 
-
--- RIP SHARK | CAPTURA DIRETA DA ILHA DO BOLO
-
-task.spawn(function()
-    local Players = game:GetService("Players")
-    local player = Players.LocalPlayer
-    local character = player.Character or player.CharacterAdded:Wait()
-    local root = character:WaitForChild("HumanoidRootPart")
-
-    local function log(msg)
-        print("[RIP SHARK] " .. tostring(msg))
-    end
-
-    local report = {}
-
-    local function add(text)
-        table.insert(report, tostring(text))
-    end
-
-    local position = root.Position
-
-    add("========== RIP SHARK - CAPTURA DA ILHA ==========")
-    add("JOGADOR: " .. player.Name)
-    add("POSICAO ATUAL: " .. tostring(position))
-    add("X: " .. position.X)
-    add("Y: " .. position.Y)
-    add("Z: " .. position.Z)
-    add("")
-
-    -- Captura NPCs próximos
-    add("========== NPCS PROXIMOS ==========")
-
-    local enemies = workspace:FindFirstChild("Enemies")
-    local npcCount = 0
-
-    if enemies then
-        for _, npc in ipairs(enemies:GetChildren()) do
-            local npcRoot = npc:FindFirstChild("HumanoidRootPart")
-
-            if npcRoot and (npcRoot.Position - position).Magnitude <= 1500 then
-                npcCount += 1
-                add(
-                    "NPC: " .. npc.Name ..
-                    " | POSICAO: " .. tostring(npcRoot.Position)
-                )
-            end
+    local function note(key, title, text, gap)
+        local now = os.clock()
+        if not lastNote[key] or now - lastNote[key] >= (gap or 10) then
+            lastNote[key] = now
+            Notify(title, text, 5)
         end
     end
 
-    add("TOTAL DE NPCS: " .. npcCount)
-    add("")
+    -- Ataque dirigido só ao alvo (cabeça), em vez de acertar todo mundo ao redor.
+    function FastAttack:TargetedAttack(targetChar)
+        local char = plr.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        local tool = char and char:FindFirstChildOfClass("Tool")
+        local troot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+        if not (root and tool and troot) then return end
+        local part = targetChar:FindFirstChild("Head") or troot
+        local lcr = tool:FindFirstChild("LeftClickRemote")
+        if lcr then
+            pcall(function() lcr:FireServer((troot.Position - root.Position).Unit, 1) end)
+        end
+        Register_Attack:FireServer(0)
+        local hitData = {{targetChar, part}}
+        if FastAttack_combatThread then
+            FastAttack_EnsureSendHits()
+            if FastAttack_sendHits then
+                FastAttack_sendHits(part, hitData)
+            else
+                Register_Hit:FireServer(part, hitData)
+            end
+        else
+            Register_Hit:FireServer(part, hitData)
+        end
+    end
 
-    -- Captura objetos do mapa próximos
-    add("========== OBJETOS DO MAPA ==========")
+    local function getFruitTool()
+        local name = module.GetWeaponType("Blox Fruit")
+        if name == "" then return nil end
+        return module.VerifyTool(name)
+    end
 
-    local map = workspace:FindFirstChild("Map")
-    local objectCount = 0
+    function module.BountyFruitCheck()
+        local tool = getFruitTool()
+        if not tool then
+            note("nofruit", "Caçar Bounty", "Você não está com nenhuma fruta na mochila.", 8)
+            return false
+        end
+        if not tool:FindFirstChild("LeftClickRemote") then
+            note("noclick", "Caçar Bounty", "Sua fruta não tem clique.", 8)
+            return false
+        end
+        return true
+    end
 
-    if map then
-        for _, obj in ipairs(map:GetDescendants()) do
-            local name = string.lower(obj.Name)
+    local function getBounty(p)
+        local ls = p:FindFirstChild("leaderstats")
+        local b = ls and (ls:FindFirstChild("Bounty/Honor") or ls:FindFirstChild("Bounty"))
+        return b and tonumber(b.Value) or 0
+    end
 
-            if string.find(name, "cake")
-            or string.find(name, "dough")
-            or string.find(name, "island") then
-
-                local pos
-
-                pcall(function()
-                    if obj:IsA("BasePart") then
-                        pos = obj.Position
-                    elseif obj:IsA("Model") then
-                        pos = obj:GetPivot().Position
-                    end
-                end)
-
-                if pos and (pos - position).Magnitude <= 2000 then
-                    objectCount += 1
-
-                    add(
-                        "OBJETO: " .. obj:GetFullName() ..
-                        " | POSICAO: " .. tostring(pos)
-                    )
-
-                    if objectCount >= 100 then
-                        add("LIMITE DE 100 OBJETOS ATINGIDO.")
-                        break
+    -- ===== ZONA SEGURA =====
+    -- 1) Texto do HUD "Zona Segura - PvP desativado" (vale para o SEU personagem)
+    local function selfInSafeZone()
+        if os.clock() - selfSafeAt < 0.4 then return selfSafeCache end
+        selfSafeAt = os.clock()
+        local found = false
+        pcall(function()
+            local main = plr.PlayerGui:FindFirstChild("Main") or plr.PlayerGui
+            for _, o in ipairs(main:GetDescendants()) do
+                if o:IsA("TextLabel") and o.Text ~= "" and o.TextTransparency < 0.9 then
+                    local t = o.Text:lower()
+                    if t:find("zona segura", 1, true) or t:find("safe zone", 1, true) then
+                        local vis, c = true, o
+                        while c and c ~= plr.PlayerGui do
+                            if c:IsA("GuiObject") and not c.Visible then vis = false break end
+                            if c:IsA("ScreenGui") and not c.Enabled then vis = false break end
+                            c = c.Parent
+                        end
+                        if vis then found = true return end
                     end
                 end
             end
-        end
-    end
-
-    add("TOTAL DE OBJETOS: " .. objectCount)
-
-    local result = table.concat(report, "\n")
-
-    local copied = false
-
-    if type(setclipboard) == "function" then
-        local success, err = pcall(function()
-            setclipboard(result)
         end)
+        selfSafeCache = found
+        return found
+    end
 
-        copied = success
+    -- 2) Zonas aprendidas: onde o seu HUD já mostrou "Zona Segura"
+    local function learnHere(pos)
+        for _, z in ipairs(learned) do
+            if (z.pos - pos).Magnitude < 80 then return end
+        end
+        learned[#learned + 1] = {pos = pos, r = 150}
+        if #learned > 40 then table.remove(learned, 1) end
+    end
 
-        if not success then
-            log("Falha ao copiar: " .. tostring(err))
+    -- 3) Peças de zona segura no mapa (nome contém "safezone")
+    local function scanSafeParts()
+        if os.clock() - safeScanAt < 90 then return end
+        safeScanAt = os.clock()
+        safeParts = {}
+        pcall(function()
+            local origin = WS:FindFirstChild("_WorldOrigin")
+            local zones = origin and origin:FindFirstChild("SafeZones")
+            if zones then
+                for _, o in ipairs(zones:GetDescendants()) do
+                    if o:IsA("BasePart") then safeParts[#safeParts + 1] = o end
+                end
+            end
+            local map = WS:FindFirstChild("Map")
+            if map then
+                for _, o in ipairs(map:GetDescendants()) do
+                    if o:IsA("BasePart") then
+                        local n = o.Name:lower()
+                        if n:find("safezone", 1, true) or n:find("safe_zone", 1, true) or n:find("safe zone", 1, true) then
+                            safeParts[#safeParts + 1] = o
+                        end
+                    end
+                end
+            end
+        end)
+    end
+
+    local function targetInSafeZone(char, pos)
+        if char:GetAttribute("InSafeZone") == true or char:GetAttribute("SafeZone") == true then return true end
+        for _, z in ipairs(learned) do
+            if (z.pos - pos).Magnitude <= z.r then return true end
+        end
+        scanSafeParts()
+        for _, part in ipairs(safeParts) do
+            if part.Parent then
+                local rel = part.CFrame:PointToObjectSpace(pos)
+                local h = part.Size / 2 + Vector3.new(12, 12, 12)
+                if math.abs(rel.X) <= h.X and math.abs(rel.Y) <= h.Y and math.abs(rel.Z) <= h.Z then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+
+    local function pvpOn(p, char)
+        if char:GetAttribute("PvpDisabled") == true or p:GetAttribute("PvpDisabled") == true then return false end
+        if char:FindFirstChildOfClass("ForceField") then return false end
+        return true
+    end
+
+    local function validTarget(p)
+        if p == plr then return false end
+        local char = p.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        if not (hum and root and hum.Health > 0) then return false end
+        if blacklist[p] and os.clock() < blacklist[p] then return false end
+        if not pvpOn(p, char) then return false end
+        if targetInSafeZone(char, root.Position) then return false end
+        local minBounty = (tonumber(Settings["Bounty Min M"]) or 0) * 1000000
+        if getBounty(p) < minBounty then return false end
+        return true
+    end
+
+    local function pickTarget()
+        local myRoot = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+        if not myRoot then return nil end
+        local best, bestDist = nil, math.huge
+        for _, p in ipairs(Players:GetPlayers()) do
+            if validTarget(p) then
+                local d = (p.Character.HumanoidRootPart.Position - myRoot.Position).Magnitude
+                if d < bestDist then best, bestDist = p, d end
+            end
+        end
+        return best
+    end
+
+    local function ensureOwnPvp()
+        if os.clock() - lastPvpTry < 5 then return end
+        local main = plr.PlayerGui:FindFirstChild("Main")
+        local lbl = main and main:FindFirstChild("PvpDisabled")
+        if lbl and lbl.Visible then
+            lastPvpTry = os.clock()
+            pcall(function() module.FireRemotes("EnablePvp") end)
         end
     end
 
-    if copied then
-        log("RELATORIO COPIADO! Cole aqui na conversa.")
-    else
-        log("NAO FOI POSSIVEL USAR A AREA DE TRANSFERENCIA.")
-        log("RELATORIO ABAIXO:")
-        print(result)
+    -- Fuga: sobe, espera regenerar e volta
+    local function flee()
+        local char = plr.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if not (root and hum) then return end
+        note("flee", "Caçar Bounty", "Vida baixa: fugindo para regenerar.", 5)
+        root.CFrame = root.CFrame + Vector3.new(0, 700, 0)
+        local hold = Instance.new("BodyVelocity")
+        hold.Name = "MakoBountyHold"
+        hold.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+        hold.Velocity = Vector3.new(0, 0, 0)
+        hold.Parent = root
+        local t = os.clock()
+        repeat
+            task.wait(0.3)
+        until not Settings["Bounty Hunt"] or hum.Health <= 0
+            or hum.Health / hum.MaxHealth >= FLEE_RECOVER or os.clock() - t > 40
+        hold:Destroy()
     end
-end)
+
+    module.AllFuncs["Bounty Hunt"] = {function()
+        local clickMode = Settings["Bounty Mode"] == "Clique da Fruta"
+        if clickMode and not module.BountyFruitCheck() then
+            task.wait(2)
+            return
+        end
+        local useSkills = false
+        if clickMode and Settings["Bounty Fruit Skills"] ~= false then
+            if Settings["Use Blox Fruit"] then
+                useSkills = true
+            else
+                note("skillsoff", "Caçar Bounty", "Ligue 'Usar Skills de Fruta' (aba Configurar Farm) para somar skills aos cliques.", 30)
+            end
+        end
+
+        ensureOwnPvp()
+        if selfInSafeZone() then
+            local r = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+            if r then learnHere(r.Position) end
+        end
+
+        local target = pickTarget()
+        if not target then
+            noTargetSince = noTargetSince or os.clock()
+            note("none", "Caçar Bounty", "Nenhum alvo válido no servidor.", 20)
+            if Settings["Hop Options"] and os.clock() - noTargetSince >= 10 then
+                noTargetSince = nil
+                module.HopServers()
+            end
+            task.wait(1)
+            return
+        end
+        noTargetSince = nil
+        note("go", "Caçar Bounty", "Indo até " .. target.Name, 6)
+
+        local startedAt = os.clock()
+        local arrivedAt, closeSince = nil, nil
+        local lastHp, lastDrop = nil, os.clock()
+        local reason = nil
+        local fruit = clickMode and getFruitTool() or nil
+
+        repeat
+            RunService.Heartbeat:Wait()
+            local char = target.Character
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            local myChar = plr.Character
+            local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+            local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+            if not (root and hum and myRoot and myHum) or hum.Health <= 0 or myHum.Health <= 0 then break end
+            if not pvpOn(target, char) then reason = "pvp" break end
+
+            -- Vida baixa: foge e descarta o alvo
+            if myHum.Health / myHum.MaxHealth < FLEE_BELOW then
+                blacklist[target] = os.clock() + 120
+                module.SetAimTarget(false, nil)
+                SpamSkill = false
+                flee()
+                break
+            end
+
+            local dist = (myRoot.Position - root.Position).Magnitude
+
+            -- Chegou perto e o SEU HUD mostra zona segura = alvo está em zona segura
+            if dist < 60 then
+                arrivedAt = arrivedAt or os.clock()
+                if os.clock() - arrivedAt > 0.7 and selfInSafeZone() then
+                    learnHere(root.Position)
+                    reason = "safe"
+                    break
+                end
+            else
+                arrivedAt = nil
+            end
+
+            -- Perto e sem tirar vida: zona segura ou alvo invulnerável
+            if dist < 25 then
+                closeSince = closeSince or os.clock()
+                lastHp = lastHp or hum.Health
+                if hum.Health < lastHp - 1 then lastDrop = os.clock() end
+                lastHp = hum.Health
+                if os.clock() - math.max(lastDrop, closeSince) > NO_DAMAGE_LIMIT then
+                    reason = "nodamage"
+                    break
+                end
+            else
+                closeSince = nil
+            end
+
+            module.Tweento(root.CFrame * CFrame.new(0, 5, 4))
+
+            if clickMode then
+                if fruit and fruit.Parent ~= myChar then module.EquipToolName(fruit.Name) end
+                for _ = 1, CLICKS_PER_FRAME do
+                    pcall(FastAttack.TargetedAttack, FastAttack, char)
+                end
+                if useSkills then
+                    module.SetAimTarget(true, root.CFrame)
+                    SpamSkill = true
+                end
+            else
+                module.EnableBuso()
+                module.EquipWeapon()
+                module.SetAimTarget(true, root.CFrame)
+                SpamSkill = (Settings["Use Melee"] or Settings["Use Sword"] or Settings["Use Gun"] or Settings["Use Blox Fruit"]) and true or false
+            end
+        until not Settings["Bounty Hunt"] or os.clock() - startedAt >= HUNT_TIMEOUT
+
+        if reason == "safe" or reason == "nodamage" then
+            blacklist[target] = os.clock() + BLACKLIST_TIME
+            note("skip", "Caçar Bounty", target.Name .. " está em zona segura/imune; trocando de alvo.", 5)
+        elseif os.clock() - startedAt >= HUNT_TIMEOUT then
+            blacklist[target] = os.clock() + 90
+            note("timeout", "Caçar Bounty", target.Name .. " demorou demais; trocando de alvo.", 5)
+        end
+        module.SetAimTarget(false, nil)
+        SpamSkill = false
+    end, true}
+end)()
+-- ===== FIM CAÇAR BOUNTY v2 =====
+
+LoadedHub = true
+module.LoadScript()
+
 
 
 print("Loaded " .. start_script_time)
